@@ -5,7 +5,7 @@
 // it with no window, for the preview and the export alike.
 
 import type { ComponentType } from "react";
-import type { Filter } from "../gmic/catalogue";
+import type { Filter, PreviewScale } from "../gmic/catalogue";
 import type { ParamValues } from "../gmic/params";
 import type { Job } from "../gmic/script";
 import type { OverlayRect } from "../safelight";
@@ -42,6 +42,9 @@ export interface InteractiveEditor {
   /** The job that applies `data` with no window. `map` moves points from the
    *  frame to the part of it G'MIC is given (a zoomed preview's window). */
   job(filter: Filter, values: ParamValues, data: unknown, map?: PointMap): Job;
+  /** Where its preview matches the export, where the filter's own line says
+   *  otherwise. */
+  previewScale?: PreviewScale;
   /** Drawn in the filter's panel. */
   Panel?: ComponentType<EditorProps>;
   /** Drawn over the photo while the filter's panel was touched last. */

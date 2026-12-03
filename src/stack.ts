@@ -4,7 +4,7 @@
 // is kept in the photo's bag under the panel's key, so undo, copy and paste
 // and that panel's preview eye carry it like any other stage value.
 
-import type { Filter } from "./gmic/catalogue";
+import { sameFilter, type Filter } from "./gmic/catalogue";
 import { defaultsOf, type ParamValue, type ParamValues } from "./gmic/params";
 import { scriptParams } from "./gmic/script";
 
@@ -76,7 +76,7 @@ export const newId = (): string => crypto.randomUUID().replace(/-/g, "").slice(0
 
 /** Installs `filter` at the end, unless it already is. */
 export function installFilter(items: readonly Item[], filter: Filter, makeId: () => string = newId): Item[] {
-  if (items.some((i) => i.kind === "filter" && i.command === filter.command)) return [...items];
+  if (items.some((i) => i.kind === "filter" && sameFilter(i, filter))) return [...items];
   return [...items, { id: makeId(), kind: "filter", name: filter.name, command: filter.command }];
 }
 

@@ -26,6 +26,9 @@ const EDITORS: readonly InteractiveEditor[] = [
     command: "fx_colorize_interactive",
     settings: [INPUT_TYPE],
     job: (_filter, values, data, map) => colorizeJob(values, data, map),
+    // Each colour fills the region around it, so a zoomed preview, given only
+    // the part in view, loses the colours placed outside it.
+    previewScale: "whole",
     Panel: pointsPanel("colour"),
     Canvas: pointsCanvas("colour"),
   },

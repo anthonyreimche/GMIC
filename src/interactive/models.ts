@@ -154,6 +154,8 @@ export const INPUT_TYPE = "Input Type";
 
 export function colorizeJob(values: ParamValues, data: unknown, map?: PointMap): Job {
   const type = Number(values[INPUT_TYPE] ?? 0) === 1 ? 1 : 0;
-  const points = readPoints(data, COLOUR_SIZE).flatMap(([x, y, r, g, b]) => [...mapped(map, x, y), r, g, b]);
+  const placed = readPoints(data, COLOUR_SIZE);
+  // G'MIC's pointcloud reads a one-point list as no points: the same point twice colours the same.
+  const points = (placed.length === 1 ? [placed[0], placed[0]] : placed).flatMap(([x, y, r, g, b]) => [...mapped(map, x, y), r, g, b]);
   return snippetJob(COLORIZE, `_sl_colorize ${type},${listArg(points)}`);
 }

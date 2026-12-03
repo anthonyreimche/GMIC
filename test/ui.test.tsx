@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import * as React from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -166,6 +166,25 @@ describe("the store", () => {
     await waitFor(() => expect(screen.getByText(/Settings: Amount\./)).toBeTruthy());
     expect((rig.settings.get(INSTALLED) as { source: string }[])[0].source).toContain("blur $1");
   });
+
+  it("explains scripts and the installed order in tooltips, not in the window", async () => {
+    rig.kept.push(KEPT);
+    start([{ id: "s1", kind: "script", name: "Glow", source: "blur 1" }]);
+    mountStore();
+    fireEvent.click(await screen.findByRole("tab", { name: "Scripts" }));
+    expect(screen.getByLabelText("Script source").title).toBe("Changes show in Develop as you type.");
+    expect(screen.queryByText(/as you type/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    const newScript = screen.getByRole("button", { name: "New script" });
+    expect(newScript.title).toMatch(/^A script is G'MIC words run on the photo/);
+    expect(newScript.title).not.toMatch(/G'MIC-Qt/);
+    expect(screen.queryByText(/A script is G'MIC words/)).toBeNull();
+    fireEvent.click(newScript);
+    fireEvent.click(screen.getByRole("tab", { name: "Installed (1)" }));
+    expect(screen.getByRole("list", { name: "Installed" }).title).toBe("They apply in this order, top first.");
+    expect(screen.getByTitle("Drag to reorder")).toBeTruthy();
+    expect(screen.queryByText(/Drag to reorder/)).toBeNull();
+  });
 });
 
 describe("setting up G'MIC in Preferences", () => {
@@ -198,7 +217,8 @@ describe("setting up G'MIC in Preferences", () => {
     const writeText = vi.fn(async () => {});
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     mountPrefs();
-    expect(await screen.findByText("brew install gmic")).toBeTruthy();
+    expect(((await screen.findByLabelText("Homebrew command")) as HTMLTextAreaElement).readOnly).toBe(true);
+    expect(screen.getByDisplayValue("brew install gmic")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Copy" }));
     expect(writeText).toHaveBeenCalledWith("brew install gmic");
   });
@@ -248,7 +268,49 @@ describe("a filter's panel", () => {
     mountPanel("gmic.f.u1");
     expect(((await screen.findByLabelText("Spatial Radius")) as HTMLInputElement).value).toBe("1.25");
     expect((screen.getByLabelText("On") as HTMLInputElement).checked).toBe(false);
-    expect(screen.getByText(/judge it at 100 %/)).toBeTruthy();
+    expect(screen.getByTitle(/judge it at 100 %/).textContent).toBe("100 %");
+  });
+
+  it("keeps the filter's notes in a tooltip, not printed in the panel", async () => {
+    start([UNSHARP]);
+    mountPanel("gmic.f.u1");
+    expect((await screen.findByTitle(/Classic unsharp mask sharpening/)).textContent).toBe("Notes");
+    expect(screen.queryByText(/Classic unsharp mask sharpening/)).toBeNull();
+  });
+
+  it("steps a slider in round numbers that keep its default, and shows its value snapped to them", async () => {
+    start([UNSHARP]);
+    rig.develop.setState({ paramBag: { "gmic.f.u1": { on: true, values: { "Spatial Radius": 1.23456 } } } });
+    mountPanel("gmic.f.u1");
+    const slider = (await screen.findByLabelText("Spatial Radius")) as HTMLInputElement;
+    expect(slider.step).toBe("0.01");
+    expect(slider.value).toBe("1.23");
+    expect((screen.getByLabelText("Iterations") as HTMLInputElement).step).toBe("1");
+  });
+
+  it("groups consecutive sliders tightly, as the core panels do", async () => {
+    start([UNSHARP]);
+    mountPanel("gmic.f.u1");
+    const radius = await screen.findByLabelText("Spatial Radius");
+    expect(radius.parentElement).toBe(screen.getByLabelText("Iterations").parentElement);
+    expect(radius.parentElement!.dataset.gap).toBe("2");
+  });
+
+  it("edits a colour setting with the colour field, keeping its opacity and its hue through grey", async () => {
+    const caption: Item = { id: "c1", kind: "filter", name: "Caption & Frame", command: "fx_caption" };
+    start([caption]);
+    mountPanel("gmic.f.c1");
+    const field = (await screen.findByLabelText("Colour")) as HTMLInputElement;
+    expect(field.value).toBe("30,100,50");
+    expect(JSON.parse(field.dataset.pick!)).toEqual({ paramBag: {} });
+    fireEvent.change(field, { target: { value: "120,100,50" } });
+    const colour = () => (rig.develop.getState().paramBag["gmic.f.c1"] as { values: Record<string, unknown> }).values.Colour;
+    expect(colour()).toEqual([0, 255, 0, 255]);
+    fireEvent.change(field, { target: { value: "200,0,50" } });
+    expect(colour()).toEqual([128, 128, 128, 255]);
+    expect(field.value).toBe("200,0,50");
+    fireEvent.blur(field);
+    expect(rig.commits.at(-1)).toBe("G'MIC: Caption & Frame: colour");
   });
 
   it("a setting moved switches it on in the photo's bag, one undo step on release", async () => {
@@ -304,6 +366,7 @@ describe("Develop's canvas", () => {
     const bar = await screen.findByRole("progressbar", { name: "G'MIC is working on the preview" }, { timeout: 3000 });
     expect(bar.style.left).toBe("0px");
     expect(bar.style.width).toBe("200px");
+    expect(screen.getByText("G'MIC").parentElement!.dataset.badge).toBe("");
     expect(rig.viewValues.some((v) => v !== null)).toBe(false);
     release();
     await waitFor(() => expect(screen.queryByRole("progressbar")).toBeNull(), { timeout: 3000 });
@@ -342,12 +405,109 @@ describe("Develop's canvas", () => {
   });
 });
 
+describe("small text", () => {
+  const sources = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? sources(join(dir, e.name)) : /\.tsx?$/.test(e.name) && e.name !== "safelight.d.ts" ? [join(dir, e.name)] : []));
+
+  it("sets no type of its own: no inline font sizes anywhere in the interface", () => {
+    for (const file of sources(join(__dirname, "..", "src"))) expect(readFileSync(file, "utf8"), file).not.toMatch(/fontSize\s*:\s*["'`]?\d/);
+  });
+
+  it("prints the store's counts and categories in the kit's muted text", async () => {
+    rig.kept.push(KEPT);
+    start();
+    mountStore();
+    expect((await screen.findByText("5 filters")).dataset.text).toBe("muted");
+    expect(screen.getByText("Sharpen [Unsharp Mask]").dataset.text).toBe("primary");
+  });
+
+  it("prints a missing filter's message in the kit's muted text", async () => {
+    rig.kept.push(KEPT);
+    start([{ id: "x1", kind: "filter", name: "Gone", command: "fx_gone" }]);
+    mountPanel("gmic.f.x1");
+    expect((await screen.findByText(/has no "Gone" filter/)).dataset.text).toBe("muted");
+  });
+
+  it("numbers the set-up steps at the kit's small size, which grows with Larger text", async () => {
+    onPlatform("linux");
+    start();
+    mountComponent(rig.settingsSections[0].component!);
+    const step = await screen.findByText(/sudo apt install gmic/);
+    expect((step.closest("ol") as HTMLElement).style.fontSize).toBe("var(--sl-text-sm)");
+    expect((step.closest("ol") as HTMLElement).style.listStyleType).toBe("decimal");
+  });
+});
+
 describe("panel layout", () => {
   it("pads a filter panel's content as the other panels do", async () => {
     rig.kept.push(KEPT);
     start([UNSHARP]);
     const { container } = mountPanel("gmic.f.u1");
     await screen.findByLabelText("Spatial Radius");
-    expect((container.firstElementChild as HTMLElement).style.padding).toBe("8px");
+    expect((container.firstElementChild as HTMLElement).style.padding).toBe("12px");
+  });
+
+  it("lines the store's rail up on the left, its categories indented under Filters", async () => {
+    rig.kept.push(KEPT);
+    start();
+    mountStore();
+    await screen.findByText("5 filters");
+    const filters = screen.getByRole("tab", { name: "Filters" });
+    const artistic = screen.getByRole("button", { name: "Artistic" });
+    expect(filters.style.justifyContent).toBe("flex-start");
+    expect(artistic.style.justifyContent).toBe("flex-start");
+    expect(artistic.style.paddingLeft).toBe("18px");
+  });
+});
+
+describe("point and colour settings", () => {
+  const CENTRE: Item = { id: "p1", kind: "script", name: "Spot", source: ["#@gui : Centre (%) = point(50,50)", "blur 1"].join("\n") };
+
+  it("names the unit once, labels X and Y, and shows the point on its steps", async () => {
+    rig.kept.push(KEPT);
+    start([CENTRE]);
+    rig.develop.setState({ paramBag: { "gmic.f.p1": { on: true, values: { "Centre (%)": [23.832970520835037, 31.19688884623451] } } } });
+    mountPanel("gmic.f.p1");
+    const x = (await screen.findByLabelText("Centre (%) x")) as HTMLInputElement;
+    expect(screen.queryByText(/\(%\) \(%\)/)).toBeNull();
+    expect(screen.getByText("Centre (%)")).toBeTruthy();
+    expect(screen.getByText("X")).toBeTruthy();
+    expect(screen.getByText("Y")).toBeTruthy();
+    expect(x.value).toBe("23.83");
+    expect((screen.getByLabelText("Centre (%) y") as HTMLInputElement).value).toBe("31.2");
+  });
+
+  it("still names the unit of a point whose name doesn't", async () => {
+    rig.kept.push(KEPT);
+    start([{ id: "c1", kind: "filter", name: "Caption & Frame", command: "fx_caption" }]);
+    mountPanel("gmic.f.c1");
+    expect(await screen.findByText("Position (%)")).toBeTruthy();
+  });
+
+  it("a handle dragged on the photo sets the point on its steps", async () => {
+    rig.kept.push(KEPT);
+    start([CENTRE]);
+    rig.develop.setState({ paramBag: { "gmic.f.p1": { on: true, values: {} } } });
+    mountPanel("gmic.f.p1");
+    fireEvent.pointerDown(await screen.findByLabelText("On"));
+    cleanup();
+    mountComponent(rig.slots[0].component);
+    const handle = await screen.findByRole("slider", { name: "Spot: Centre (%)" });
+    const root = handle.parentElement!;
+    root.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 100, right: 200, bottom: 100, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+    Object.defineProperty(root, "offsetWidth", { value: 200 });
+    Object.defineProperty(root, "offsetHeight", { value: 100 });
+    handle.setPointerCapture = () => {};
+    fireEvent.pointerDown(handle, { pointerId: 1 });
+    fireEvent.pointerUp(handle, { pointerId: 1, clientX: 47.665941, clientY: 31.19688884623451 });
+    expect((rig.develop.getState().paramBag["gmic.f.p1"] as { values: Record<string, unknown> }).values["Centre (%)"]).toEqual([23.83, 31.2]);
+  });
+
+  it("labels a colour's opacity box", async () => {
+    rig.kept.push(KEPT);
+    start([{ id: "c1", kind: "filter", name: "Caption & Frame", command: "fx_caption" }]);
+    mountPanel("gmic.f.c1");
+    await screen.findByLabelText("Colour opacity");
+    expect(screen.getByText("Opacity")).toBeTruthy();
   });
 });

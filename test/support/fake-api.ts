@@ -8,6 +8,8 @@ import { create, type StoreApi, type UseBoundStore } from "zustand";
 import type {
   CanvasTool,
   CatalogPhoto,
+  ColourFieldProps,
+  TextProps,
   CommandContribution,
   DevelopOverlayState,
   EditState,
@@ -53,12 +55,26 @@ const ui = {
     ),
   Field: (p: { label?: React.ReactNode; hint?: React.ReactNode; children: React.ReactNode }) => h("div", null, p.label, p.children, p.hint),
   Section: (p: { title: React.ReactNode; children: React.ReactNode }) => h("section", null, h("h3", null, p.title), p.children),
-  Stack: (p: { children: React.ReactNode }) => h("div", null, p.children),
+  Stack: (p: { gap?: number; children: React.ReactNode }) => h("div", { "data-gap": p.gap }, p.children),
+  Badge: (p: { children: React.ReactNode }) => h("span", { "data-badge": "" }, p.children),
+  Text: (p: TextProps) => h("span", { "data-text": p.tone ?? "primary", "data-selectable": p.selectable ? "" : undefined, role: p.role, title: p.title }, p.children),
+  /** Shows and takes the colour as "hue,saturation,lightness", rounded. */
+  ColourField: (p: ColourFieldProps) =>
+    h("input", {
+      "aria-label": p.label,
+      "data-pick": JSON.stringify(p.pick ?? true),
+      value: [p.hue, p.saturation ?? 100, p.lightness ?? 50].map((v) => Math.round(v)).join(","),
+      onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+        const [hue, saturation, lightness] = e.target.value.split(",").map(Number);
+        p.onChange({ hue, saturation, lightness });
+      },
+      onBlur: () => p.onCommit?.(),
+    }),
   Row: (p: { children: React.ReactNode }) => h("div", null, p.children),
   ProgressBar: (p: { label?: string }) => h("div", { role: "progressbar", "aria-label": p.label }, p.label),
   LoadingDots: (p: { label?: string }) => h("span", null, p.label),
   useDelayedFlag: (active: boolean) => active,
-  tokens: { sliderFill: "var(--color-slider-fill)", surface2: "var(--color-surface-2)", textMuted: "var(--color-text-muted)" },
+  tokens: { sliderFill: "var(--color-slider-fill)", surface2: "var(--color-surface-2)", textMuted: "var(--color-text-muted)", textSm: "var(--sl-text-sm)" },
 };
 
 /** A range input; letting go of it (pointer up) is the slider's commit. */
@@ -254,6 +270,7 @@ export function fakeApi(): Rig {
         rig.captures.push(options.maxEdge ?? 0);
         return { data: new Float32Array(2 * 1 * 4).fill(0.5), width: 2, height: 1, space: { encoding: "perceptual", primaries: "rec709" }, point: "pre-output" };
       },
+      renderPhotoFloatFrame: async (): Promise<FloatFrame> => ({ data: new Float32Array(2 * 1 * 4).fill(0.5), width: 2, height: 1, space: { encoding: "perceptual", primaries: "rec709" }, point: "pre-output" }),
     },
     cursors: { resolve: (token: string) => (token === "crop-move" ? "move" : "crosshair") },
     commands: {

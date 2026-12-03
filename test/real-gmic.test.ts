@@ -13,7 +13,7 @@ import { findFilter } from "../src/gmic/catalogue";
 import { NeedsUpdateError, createEngine, pngBitDepth, type Programs } from "../src/gmic/engine";
 import { defaultsOf } from "../src/gmic/params";
 import { filterJob, scriptJob, stepJobs } from "../src/jobs";
-import { gmicVars } from "../src/gmic/script";
+import { gmicVars, type Job } from "../src/gmic/script";
 import type { ProgramRunOptions, ProgramRunResult } from "../src/safelight";
 
 const EXE = process.env.GMIC_EXE ?? "";
@@ -162,9 +162,30 @@ describe.skipIf(!EXE)("a real gmic", { timeout: 300_000 }, () => {
     expect([out.width, out.height]).toEqual([16, 16]);
   });
 
+  it("applies a Curves [Lab] filter, whose command reads settings only G'MIC-Qt's preview writes", async () => {
+    const catalogue = await engine.catalogue();
+    const filters = catalogue.categories.flatMap((c) => c.filters);
+    const reading = filters.flatMap((f) => (f.settingsFile ? [`${f.command} ${f.settingsFile.row}`] : [])).sort();
+    expect(reading).toEqual(["fx_apply_Labcurve 0", "fx_apply_Labcurve 1", "fx_apply_Labcurve 2", "fx_apply_RGBcurve 0", "fx_apply_RGBcurve 1", "fx_apply_RGBcurve 2", "fx_apply_YCbCrcurve 0", "fx_apply_YCbCrcurve 1", "fx_apply_YCbCrcurve 2"]);
+    const a = filters.find((f) => f.name === "A-Color" && f.command === "fx_apply_Labcurve")!;
+    const input = await photo(programs, 16);
+    const [straight] = await engine.run(input, filterJob(a, defaultsOf(a.params)));
+    const [shifted] = await engine.run(input, filterJob(a, { ...defaultsOf(a.params), "Starting Y": 60 }));
+    expect(Math.abs((await mean(programs, shifted)) - (await mean(programs, straight)))).toBeGreaterThan(1);
+  });
+
   it("hands back a result G'MIC resized", async () => {
     const data = new Float32Array(8 * 8 * 3).fill(100);
     const out = await engine.runStack({ width: 8, height: 8, channels: 3, data }, [{ kind: "line", line: "resize 12,12" }]);
     expect([out.width, out.height]).toEqual([12, 12]);
+  });
+
+  it("places a stack's error at the line of the person's script it came from", async () => {
+    const data = new Float32Array(4 * 4 * 3).fill(100);
+    const jobs: Job[] = [
+      { kind: "line", line: "blur 1", name: "Blur" },
+      { kind: "script", source: "#@gui : A = float(1,0,2)\nblur $1\n\nblurr 3", args: "1", name: "Glow", own: true },
+    ];
+    await expect(engine.runStack({ width: 4, height: 4, channels: 3, data }, jobs, { vars: gmicVars(4, 4, true) })).rejects.toThrow(/Error in Glow, line 4 \*\*\*.*blurr/);
   });
 });

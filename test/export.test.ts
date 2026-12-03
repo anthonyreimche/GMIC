@@ -51,7 +51,7 @@ describe("the export processor", () => {
     const { d, runs } = deps();
     const out = (await exportProcessor(d).processPixels!(frame(), PHOTO, { enabled: true }, CONTEXT)) as ExportFrame;
     expect(runs).toHaveLength(1);
-    expect(runs[0].jobs).toEqual([{ kind: "line", line: "fx_blur 3" }]);
+    expect(runs[0].jobs).toEqual([{ kind: "line", line: "fx_blur 3", name: "Blur" }]);
     expect([...runs[0].input.data]).toEqual([255, 255, 255, 255, 255, 255]);
     expect(runs[0].vars).toMatchObject({ _preview_width: 2, _preview_height: 1 });
     expect(out.width).toBe(2);

@@ -6,10 +6,12 @@
 
 import { React, api } from "./rt";
 import type { CommandDeps } from "./command";
+import { filterOf } from "./gmic/catalogue";
 import { gmicVars } from "./gmic/script";
-import { stepJobs, stepParams, stepValues } from "./jobs";
+import { needsWholePhoto, stepJobs, stepParams, stepValues } from "./jobs";
 import { PreviewController, textureEdge, type Area, type PreviewIO } from "./preview";
 import { PREVIEW_SIZE_KEY, previewEdge } from "./Prefs";
+import { snapPercent } from "./ParamControls";
 import { MODE_OFF, qualified, texture } from "./stage";
 import { STAGE_ID, itemKey, photoSteps, readState, statePatch, withData, withValue, type Item } from "./stack";
 import { editorFor } from "./interactive";
@@ -33,7 +35,7 @@ function frameKey(photoId: string, params: DevelopParams): string {
 const otherHeld = (bypassed: Readonly<Record<string, boolean>>) =>
   Object.entries(bypassed).some(([id, on]) => on && !id.startsWith(`${STAGE_ID}.f.`));
 
-function upstreamKey(photoId: string, params: unknown, bag: Readonly<Record<string, unknown>>): string {
+function upstreamKey(photoId: string, params: DevelopParams, bag: Readonly<Record<string, unknown>>): string {
   const others = Object.keys(bag)
     .filter((k) => !k.startsWith(`${STAGE_ID}.`))
     .sort()
@@ -56,6 +58,12 @@ function usePreview(deps: CommandDeps, overlay: DevelopOverlayState) {
         const params = api.stores.useDevelopStore.getState().params;
         const frame = await api.develop.captureFloatFrame(params, { point: "pre-output", space: SPACE, maxEdge });
         return frame ? { rgba: frame.data, width: frame.width, height: frame.height, area: shownArea(rect, imageRect) } : null;
+      },
+      async captureWhole() {
+        const { photoId, params, paramBag } = api.stores.useDevelopStore.getState();
+        if (!photoId) return null;
+        const frame = await api.develop.renderPhotoFloatFrame(photoId, params, { point: "pre-output", space: SPACE, paramBag });
+        return frame ? { rgba: frame.data, width: frame.width, height: frame.height, area: [0, 0, 1, 1] } : null;
       },
       run(input, stack, map) {
         const jobs = stepJobs(stack, shared().getState().catalogue, map);
@@ -121,6 +129,7 @@ function usePreview(deps: CommandDeps, overlay: DevelopOverlayState) {
       held: otherHeld(bypassed),
       area: shownArea(rect, imageRect),
       maxEdge: Math.min(previewEdge(api.settings, shown), textureEdge(rect.w / rect.h)),
+      whole: needsWholePhoto(steps, catalogue),
     });
   }, [deps, items, photoId, params, bag, bypassed, catalogue, rect, imageRect, nonce, size]);
 }
@@ -147,7 +156,7 @@ function Handles(props: { item: Item; image: OverlayRect }) {
     const at = percent(e);
     if (!at) return;
     const now = readState(api.stores.useDevelopStore.getState().paramBag, props.item.id);
-    api.stores.useDevelopStore.getState().setDynParams(statePatch(props.item.id, withValue(now, name, at)));
+    api.stores.useDevelopStore.getState().setDynParams(statePatch(props.item.id, withValue(now, name, at.map(snapPercent))));
   };
 
   return (
@@ -258,16 +267,12 @@ function Working(props: { shown: OverlayRect }) {
           left: x + w - 8,
           top: y + 8,
           transform: "translateX(-100%)",
-          padding: "2px 8px",
-          borderRadius: 4,
-          background: tokens.surface2,
-          color: tokens.textMuted,
-          fontSize: 11,
           pointerEvents: "none",
-          whiteSpace: "nowrap",
         }}
       >
-        <api.ui.LoadingDots label="G'MIC" />
+        <api.ui.Badge>
+          <api.ui.LoadingDots label="G'MIC" />
+        </api.ui.Badge>
       </div>
     </>
   );
@@ -279,7 +284,7 @@ function CanvasEditor(props: { item: Item; image: OverlayRect }) {
   const { item, image } = props;
   const stored = api.stores.useDevelopStore((s) => s.paramBag[itemKey(item.id)]);
   const catalogue = useShared((s) => s.catalogue);
-  const filter = item.kind === "filter" ? catalogue?.categories.flatMap((c) => c.filters).find((f) => f.command === item.command) : undefined;
+  const filter = item.kind === "filter" && catalogue ? (filterOf(catalogue, item) ?? undefined) : undefined;
   const editor = filter?.interactive ? editorFor(filter.command) : undefined;
   const placing = useShared((st) => st.placing === item.id);
   if (!editor?.Canvas || !filter) return <Handles item={item} image={image} />;

@@ -7,7 +7,6 @@ import { DOWNLOAD_PAGE, HOMEBREW_COMMAND, currentPlatform, windowsDownload } fro
 import type { KeptProgram } from "./safelight";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const muted = { margin: 0, fontSize: 11, opacity: 0.7 } as const;
 
 /** The kept program and its version: undefined while asking. */
 export function useProgram(deps: CommandDeps) {
@@ -49,9 +48,11 @@ export function ProgramSection(props: { deps: CommandDeps; program: KeptProgram 
       <ui.Stack gap={6}>
         {props.program ? (
           <>
-            <p style={{ ...muted, wordBreak: "break-all" }}>
-              {props.version ? `G'MIC ${props.version}` : "G'MIC"} · {props.program.path}
-            </p>
+            <div style={{ display: "grid", wordBreak: "break-all" }}>
+              <ui.Text tone="muted" selectable>
+                {props.version ? `G'MIC ${props.version}` : "G'MIC"} · {props.program.path}
+              </ui.Text>
+            </div>
             <ui.Row gap={6} wrap>
               <ui.Button size="sm" onClick={choose}>
                 Change…
@@ -64,14 +65,17 @@ export function ProgramSection(props: { deps: CommandDeps; program: KeptProgram 
         ) : (
           <SetUpSteps find={find} choose={choose} />
         )}
-        {error && <p role="alert" style={{ ...muted, opacity: 1 }}>{error}</p>}
+        {error && (
+          <ui.Text role="alert" selectable>
+            {error}
+          </ui.Text>
+        )}
       </ui.Stack>
     </ui.Section>
   );
 }
 
-const stepsStyle = { margin: 0, paddingLeft: 18, fontSize: 11, display: "grid", gap: 6 } as const;
-const codeStyle = { fontSize: 11, userSelect: "all" } as const;
+const stepsStyle = { margin: 0, paddingLeft: 18, listStyleType: "decimal", display: "grid", gap: 6 } as const;
 const openInBrowser = (url: string) => void window.open(url, "_blank", "noopener,noreferrer");
 
 /** How to get the gmic program on this platform, then find or choose it. */
@@ -80,6 +84,7 @@ export function SetUpSteps(props: { find(): void; choose(): void }) {
   const platform = React.useMemo(currentPlatform, []);
   const [note, setNote] = React.useState<string | null>(null);
   const [copied, setCopied] = React.useState(false);
+  const steps = { ...stepsStyle, fontSize: ui.tokens.textSm };
 
   const download = async () => {
     setNote("Looking up the newest G'MIC…");
@@ -95,13 +100,13 @@ export function SetUpSteps(props: { find(): void; choose(): void }) {
     await navigator.clipboard.writeText(HOMEBREW_COMMAND);
     setCopied(true);
   };
-  const intro = <p style={muted}>G'MIC is a free program, from gmic.eu, that this panel runs. Set it up once:</p>;
+  const intro = <ui.Text tone="muted">G'MIC is a free program, from gmic.eu, that this panel runs. Set it up once:</ui.Text>;
 
   if (platform === "windows") {
     return (
       <ui.Stack gap={6}>
         {intro}
-        <ol style={stepsStyle}>
+        <ol style={steps}>
           <li>
             <ui.Button size="sm" variant="primary" onClick={() => void download()}>
               Download G'MIC
@@ -120,7 +125,7 @@ export function SetUpSteps(props: { find(): void; choose(): void }) {
             </ui.Row>
           </li>
         </ol>
-        {note && <p style={muted}>{note}</p>}
+        {note && <ui.Text tone="muted">{note}</ui.Text>}
       </ui.Stack>
     );
   }
@@ -129,11 +134,13 @@ export function SetUpSteps(props: { find(): void; choose(): void }) {
     return (
       <ui.Stack gap={6}>
         {intro}
-        <ol style={stepsStyle}>
+        <ol style={steps}>
           <li>
             Install it with Homebrew: in the Terminal app, run
             <ui.Row gap={6}>
-              <code style={codeStyle}>{HOMEBREW_COMMAND}</code>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <ui.TextArea mono readOnly rows={1} aria-label="Homebrew command" value={HOMEBREW_COMMAND} onChange={() => {}} />
+              </div>
               <ui.Button size="sm" variant="ghost" onClick={() => void copy()}>
                 {copied ? "Copied" : "Copy"}
               </ui.Button>
@@ -151,7 +158,7 @@ export function SetUpSteps(props: { find(): void; choose(): void }) {
             </ui.Row>
           </li>
         </ol>
-        <p style={muted}>No Homebrew yet? It installs from brew.sh.</p>
+        <ui.Text tone="muted">No Homebrew yet? It installs from brew.sh.</ui.Text>
       </ui.Stack>
     );
   }
@@ -159,7 +166,7 @@ export function SetUpSteps(props: { find(): void; choose(): void }) {
   return (
     <ui.Stack gap={6}>
       {intro}
-      <ol style={stepsStyle}>
+      <ol style={steps}>
         <li>Install your distribution's gmic package, such as sudo apt install gmic or sudo dnf install gmic.</li>
         <li>
           Then find it here.

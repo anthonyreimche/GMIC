@@ -7,8 +7,6 @@ import { SIZES, renderSize, setRenderSize } from "./render";
 import { ProgramSection, useProgram } from "./Setup";
 import { loadCatalogue, useShared } from "./state";
 
-const muted = { margin: 0, fontSize: 11, opacity: 0.7 } as const;
-
 export const PREVIEW_SIZE_KEY = "previewSize";
 
 export const PREVIEW_SIZES: readonly { value: string; label: string }[] = [
@@ -30,17 +28,26 @@ function FiltersSection(props: { deps: CommandDeps }) {
   const problem = useShared((s) => s.problem);
   const loading = useShared((s) => s.loading);
   const count = catalogue?.categories.reduce((n, c) => n + c.filters.length, 0) ?? 0;
+  const hint = loading
+    ? undefined
+    : catalogue
+      ? `${count} filters${catalogue.version ? `, for G'MIC ${catalogue.version}` : ""}.`
+      : problem
+        ? problem.needsUpdate
+          ? "G'MIC's filter list comes with its update, which hasn't been downloaded yet."
+          : problem.text
+        : undefined;
   return (
     <ui.Section title="Filters">
       <ui.Stack gap={6}>
         {loading && <ui.ProgressBar indeterminate label="Reading G'MIC's filters…" />}
-        {!loading && catalogue && <p style={muted}>{`${count} filters${catalogue.version ? `, for G'MIC ${catalogue.version}` : ""}.`}</p>}
-        {!loading && problem && <p style={muted}>{problem.needsUpdate ? "G'MIC's filter list comes with its update, which hasn't been downloaded yet." : problem.text}</p>}
-        <ui.Row gap={6}>
-          <ui.Button size="sm" disabled={loading} onClick={() => void loadCatalogue(props.deps, true)}>
-            {catalogue ? "Update filters" : "Download filters"}
-          </ui.Button>
-        </ui.Row>
+        <ui.Field hint={hint}>
+          <ui.Row gap={6}>
+            <ui.Button size="sm" disabled={loading} onClick={() => void loadCatalogue(props.deps, true)}>
+              {catalogue ? "Update filters" : "Download filters"}
+            </ui.Button>
+          </ui.Row>
+        </ui.Field>
       </ui.Stack>
     </ui.Section>
   );

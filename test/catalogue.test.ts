@@ -76,6 +76,33 @@ describe("parseFilterFile", () => {
     expect(old.params).toEqual([{ kind: "float", name: "Strength", pos: 1, default: 0.5, min: 0, max: 1 }]);
   });
 
+  it("notes filters whose command reads its settings from a file only their preview command writes", () => {
+    const text = [
+      "#@gui Colors",
+      "#@gui A-Color:fx_apply_Labcurve,fx_apply_acurve_preview",
+      "#@gui :Starting Y=int(0,0,255)",
+      "#@gui Plain:fx_plain,fx_plain_preview",
+      "#@gui :Amount=int(0,0,255)",
+      "fx_apply_Labcurve : skip $1",
+      "fx_apply_Labcurve_configfile",
+      "repeat $!-1 l[$>,-1]",
+      "done done",
+      "fx_apply_acurve_preview :",
+      "fx_apply_Labcurve_configfile",
+      "sh. 1,1,0,0 f. ${1--3} rm.",
+      "fx_apply_Labcurve_preview[^-1] {^},1,${-2,-1} rm.",
+      "fx_apply_Labcurve_configfile :",
+      "filename=${-path_tmp}.gmic_Labcurve.dlm",
+      "if isfile(['{/$filename}']) $filename else (0,-1,128,-1,128,-1,128,-1,128,-1,128,255,1) r. 100%,3 fi",
+      "fx_plain : skip $1",
+      "fx_plain_preview :",
+      "  skip $1",
+    ].join("\r\n");
+    const [a, plain] = parseFilterFile(text).categories[0].filters;
+    expect(a.settingsFile).toEqual({ reader: "fx_apply_Labcurve_configfile", row: 1, empty: "(0,-1,128,-1,128,-1,128,-1,128,-1,128,255,1) r. 100%,3" });
+    expect(plain.settingsFile).toBeUndefined();
+  });
+
   it("finds no filters in text that isn't a filter file", () => {
     expect(parseFilterFile("[gmic] oops").categories).toEqual([]);
   });

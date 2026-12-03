@@ -3,7 +3,7 @@
 
 import { React, api } from "./rt";
 import type { CommandDeps } from "./command";
-import { searchFilters, type Filter } from "./gmic/catalogue";
+import { sameFilter, searchFilters, type Filter } from "./gmic/catalogue";
 import { scriptParams } from "./gmic/script";
 import { isSettable } from "./gmic/params";
 import { ProgramSection, useProgram } from "./Setup";
@@ -14,12 +14,24 @@ import { ensureCatalogue, loadCatalogue, saveInstalled, shared, useInstalled, us
 
 const MAX_LISTED = 150;
 const ALL = "";
-const muted = { margin: 0, fontSize: 11, opacity: 0.7 } as const;
+const nameStyle = { flex: 1, minWidth: 0, display: "flex", flexWrap: "wrap", alignItems: "baseline", columnGap: 6 } as const;
 
 function freeName(items: readonly Item[], base: string, except?: string): string {
   const taken = (name: string) => items.some((i) => i.id !== except && i.kind === "script" && i.name.trim().toLowerCase() === name.toLowerCase());
   if (!taken(base)) return base;
   for (let n = 2; ; n++) if (!taken(`${base} ${n}`)) return `${base} ${n}`;
+}
+
+/** A React key for each filter listed: G'MIC lists some filters twice over,
+ *  name, category and command alike. */
+function rowKeys(filters: readonly Filter[]): string[] {
+  const seen = new Map<string, number>();
+  return filters.map((f) => {
+    const key = JSON.stringify([f.category, f.name, f.command]);
+    const n = seen.get(key) ?? 0;
+    seen.set(key, n + 1);
+    return n === 0 ? key : `${key}#${n}`;
+  });
 }
 
 /** The top level of each filter category: the store's sidebar. */
@@ -37,29 +49,31 @@ function FiltersTab(props: { items: Item[]; category: string }) {
     [catalogue, search, category],
   );
   if (!catalogue) return null;
-  const installedAs = (f: Filter) => props.items.find((i) => i.kind === "filter" && i.command === f.command);
+  const installedAs = (f: Filter) => props.items.find((i) => i.kind === "filter" && sameFilter(i, f));
+  const listed = found.slice(0, MAX_LISTED);
+  const keys = rowKeys(listed);
 
   return (
     <ui.Stack gap={6}>
       <ui.TextInput value={search} placeholder={category === ALL ? "Search filters" : `Search ${category}`} aria-label="Search filters" onChange={setSearch} />
-      <p style={muted}>{found.length === 1 ? "1 filter" : `${found.length} filters`}</p>
+      <ui.Text tone="muted">{found.length === 1 ? "1 filter" : `${found.length} filters`}</ui.Text>
       <div role="list" aria-label="Filters" style={{ display: "grid", gap: 2 }}>
-        {found.slice(0, MAX_LISTED).map((f) => {
+        {listed.map((f, n) => {
           const item = installedAs(f);
           return (
-            <div key={`${f.category}/${f.command}`} role="listitem" style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <span style={{ flex: 1, minWidth: 0, fontSize: 12 }} title={`${f.category} › ${f.name}`}>
-                {f.name}
-                <span style={{ ...muted, marginLeft: 6 }}>{f.category}</span>
-              </span>
+            <div key={keys[n]} role="listitem" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <div style={nameStyle} title={`${f.category} › ${f.name}`}>
+                <ui.Text>{f.name}</ui.Text>
+                <ui.Text tone="muted">{f.category}</ui.Text>
+              </div>
               {item ? (
                 <ui.Button size="sm" variant="ghost" aria-label={`Remove ${f.name}`} onClick={() => saveInstalled(uninstall(props.items, item.id))}>
                   Remove
                 </ui.Button>
               ) : !isAvailable(f) ? (
-                <span style={muted} title="It only works in G'MIC's own window, which Safelight doesn't open.">
+                <ui.Text tone="muted" title="It only works in G'MIC's own window, which Safelight doesn't open.">
                   Not available
-                </span>
+                </ui.Text>
               ) : (
                 <ui.Button size="sm" aria-label={`Install ${f.name}`} onClick={() => saveInstalled(installFilter(props.items, f))}>
                   Install
@@ -69,7 +83,7 @@ function FiltersTab(props: { items: Item[]; category: string }) {
           );
         })}
       </div>
-      {found.length > MAX_LISTED && <p style={muted}>{found.length - MAX_LISTED} more: narrow the search.</p>}
+      {found.length > MAX_LISTED && <ui.Text tone="muted">{found.length - MAX_LISTED} more: narrow the search.</ui.Text>}
     </ui.Stack>
   );
 }
@@ -98,7 +112,11 @@ function ScriptsTab(props: { items: Item[] }) {
         {scripts.length > 0 && (
           <ui.Select ariaLabel="Script" value={selected?.id ?? ""} options={scripts.map((s) => ({ value: s.id, label: s.name }))} onChange={setSelectedId} />
         )}
-        <ui.Button size="sm" onClick={add}>
+        <ui.Button
+          size="sm"
+          title="A script is G'MIC words run on the photo, each a Develop panel of its own. #@gui lines give it settings, which reach it as $1, $2 and on."
+          onClick={add}
+        >
           New script
         </ui.Button>
         {selected && (
@@ -107,11 +125,6 @@ function ScriptsTab(props: { items: Item[] }) {
           </ui.Button>
         )}
       </ui.Row>
-      {!selected && (
-        <p style={muted}>
-          A script is G'MIC words run on the photo, each script a Develop panel of its own. #@gui lines give it settings, as G'MIC-Qt's filters have; they reach it as $1, $2 and on.
-        </p>
-      )}
       {selected && (
         <>
           <ui.Field label="Name">
@@ -122,8 +135,16 @@ function ScriptsTab(props: { items: Item[] }) {
               onBlur={() => update({ name: freeName(props.items, selected.name.trim() || "Script", selected.id) })}
             />
           </ui.Field>
-          <ui.TextArea mono rows={20} aria-label="Script source" spellCheck={false} value={selected.source} onChange={(source) => update({ source })} />
-          <p style={muted}>{settings.length > 0 ? `Settings: ${settings.join(", ")}.` : "No settings."} Changes show in Develop as you type.</p>
+          <ui.TextArea
+            mono
+            rows={20}
+            aria-label="Script source"
+            title="Changes show in Develop as you type."
+            spellCheck={false}
+            value={selected.source}
+            onChange={(source) => update({ source })}
+          />
+          <ui.Text tone="muted">{settings.length > 0 ? `Settings: ${settings.join(", ")}.` : "No settings."}</ui.Text>
         </>
       )}
     </ui.Stack>
@@ -148,15 +169,21 @@ function InstalledTab(props: { items: Item[] }) {
     return at < 0 ? rows.length - 1 : at;
   };
 
-  if (props.items.length === 0) return <p style={muted}>Nothing installed yet. Install filters, or write a script, and each becomes a Develop panel.</p>;
+  if (props.items.length === 0) {
+    return (
+      <ui.Stack gap={6}>
+        <ui.Text tone="muted">Nothing installed yet. Install filters, or write a script, and each becomes a Develop panel.</ui.Text>
+      </ui.Stack>
+    );
+  }
   return (
     <ui.Stack gap={6}>
-      <p style={muted}>They apply in this order, top first. Drag to reorder.</p>
-      <div ref={list} role="list" aria-label="Installed">
+      <div ref={list} role="list" aria-label="Installed" title="They apply in this order, top first.">
         {props.items.map((item, i) => (
           <div key={item.id} data-row role="listitem" style={{ ...rowStyle, opacity: dragging?.id === item.id ? 0.5 : 1 }}>
             <span
               aria-hidden
+              title="Drag to reorder"
               style={gripStyle}
               onPointerDown={(e) => {
                 e.currentTarget.setPointerCapture(e.pointerId);
@@ -171,10 +198,10 @@ function InstalledTab(props: { items: Item[] }) {
             >
               ⠿
             </span>
-            <span style={{ flex: 1, minWidth: 0, fontSize: 12 }}>
-              {item.name}
-              {item.kind === "script" && <span style={{ ...muted, marginLeft: 6 }}>script</span>}
-            </span>
+            <div style={nameStyle}>
+              <ui.Text>{item.name}</ui.Text>
+              {item.kind === "script" && <ui.Badge>script</ui.Badge>}
+            </div>
             <ui.Button size="sm" variant="ghost" aria-label={`Move ${item.name} up`} disabled={i === 0} onClick={() => move(item.id, i - 1)}>
               ↑
             </ui.Button>
@@ -201,7 +228,7 @@ function FilterList(props: { deps: CommandDeps }) {
   if (problem || !catalogue) {
     return (
       <ui.Stack gap={6}>
-        <p style={muted}>{problem?.needsUpdate ? "G'MIC's filter list comes with its update, which hasn't been downloaded yet." : (problem?.text ?? "")}</p>
+        <ui.Text tone="muted">{problem?.needsUpdate ? "G'MIC's filter list comes with its update, which hasn't been downloaded yet." : (problem?.text ?? "")}</ui.Text>
         <ui.Row gap={6}>
           <ui.Button size="sm" variant={problem?.needsUpdate ? "primary" : undefined} onClick={() => void loadCatalogue(props.deps, problem?.needsUpdate === true)}>
             {problem?.needsUpdate ? "Download filters" : "Try again"}
@@ -214,7 +241,8 @@ function FilterList(props: { deps: CommandDeps }) {
 }
 
 const railStyle = { width: 190, flex: "none", display: "grid", alignContent: "start", gap: 2, paddingRight: 12, overflowY: "auto" } as const;
-const indent = { paddingLeft: 18 } as const;
+const railItem = { justifyContent: "flex-start", textAlign: "left" } as const;
+const indent = { ...railItem, paddingLeft: 18 } as const;
 
 /** The store's left rail: its three parts, and Filters' categories. */
 function Rail(props: { tab: StoreTab; category: string; installed: number; onCategory(c: string): void }) {
@@ -222,7 +250,7 @@ function Rail(props: { tab: StoreTab; category: string; installed: number; onCat
   const catalogue = useShared((s) => s.catalogue);
   const go = (tab: StoreTab) => shared().setState({ storeTab: tab, storeScript: null });
   const tabButton = (tab: StoreTab, label: string) => (
-    <ui.Button size="sm" variant="ghost" full role="tab" aria-selected={props.tab === tab} active={props.tab === tab && (tab !== "filters" || props.category === ALL)} onClick={() => {
+    <ui.Button size="sm" variant="ghost" full style={railItem} role="tab" aria-selected={props.tab === tab} active={props.tab === tab && (tab !== "filters" || props.category === ALL)} onClick={() => {
       go(tab);
       if (tab === "filters") props.onCategory(ALL);
     }}>

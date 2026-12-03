@@ -78,12 +78,17 @@ function slotsOf(p: Param, values: ParamValues): string[] {
   }
 }
 
-/** The filter's arguments, comma-separated in position order. */
-export function argList(params: readonly Param[], values: ParamValues): string {
+/** The filter's arguments in position order, one a slot. */
+export function argSlots(params: readonly Param[], values: ParamValues): string[] {
   const placed = params
     .filter((p): p is Extract<Param, { pos: number }> => "pos" in p)
     .sort((a, b) => a.pos - b.pos);
-  return placed.flatMap((p) => slotsOf(p, values)).join(",");
+  return placed.flatMap((p) => slotsOf(p, values));
+}
+
+/** The filter's arguments, comma-separated in position order. */
+export function argList(params: readonly Param[], values: ParamValues): string {
+  return argSlots(params, values).join(",");
 }
 
 const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");

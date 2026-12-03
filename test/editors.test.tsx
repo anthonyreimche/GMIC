@@ -88,6 +88,22 @@ describe("Curves", () => {
     expect(screen.getByRole("img", { name: "Blue curve" })).toBeTruthy();
   });
 
+  it("a double-click on the curve selects no text around it", async () => {
+    start([CURVES]);
+    mount(lastPanel("gmic.f.c").component);
+    const svg = await screen.findByRole("img", { name: "Red curve" });
+    expect(fireEvent.mouseDown(svg, { detail: 2 })).toBe(false);
+    expect(svg.style.userSelect).toBe("none");
+  });
+
+  it("keeps its gesture help in the curve's tooltip", async () => {
+    start([CURVES]);
+    mount(lastPanel("gmic.f.c").component);
+    const svg = await screen.findByRole("img", { name: "Red curve" });
+    expect((svg.parentElement as HTMLElement).title).toBe("Press to add a point, drag to move it, double-click to remove it.");
+    expect(screen.queryByText(/Press to add a point/)).toBeNull();
+  });
+
   it("a press adds a point, a drag moves it, and letting go is one undo step", async () => {
     start([CURVES]);
     mount(lastPanel("gmic.f.c").component);
@@ -104,12 +120,44 @@ describe("Curves", () => {
   });
 });
 
+describe("switching an interactive panel off and on", () => {
+  it("keeps what was drawn, as it keeps the settings", async () => {
+    start([CURVES, COLORIZE]);
+    const curves = { curves: [[0, 0, 30, 80, 100, 100]] };
+    const points = { points: [[25, 25, 255, 0, 0], [75, 75, 0, 0, 255]] };
+    rig.develop.getState().setDynParams({ "gmic.f.c": { on: true, values: { "Color Space": 0 }, data: curves }, "gmic.f.z": { on: true, values: {}, data: points } });
+    for (const id of ["c", "z"]) {
+      mount(lastPanel(`gmic.f.${id}`).component);
+      const on = (await screen.findByLabelText("On")) as HTMLInputElement;
+      fireEvent.click(on);
+      expect(bag(id).on).toBe(false);
+      fireEvent.click(on);
+      expect(bag(id).on).toBe(true);
+      expect(bag(id).data).toEqual(id === "c" ? curves : points);
+      cleanup();
+    }
+    expect(rig.develop.getState().paramBag["gmic.f.c"]).toMatchObject({ values: { "Color Space": 0 } });
+  });
+});
+
 describe("Colorize", () => {
+  it("says to judge it with the whole photo in view: zoomed in, colours outside the view are left out", async () => {
+    start([COLORIZE]);
+    mount(lastPanel("gmic.f.z").component);
+    expect((await screen.findByTitle(/whole photo in view/)).textContent).toBe("Whole photo");
+  });
+
   it("places the chosen colour where the photo is pressed, listed in its panel", async () => {
     start([COLORIZE]);
     mount(lastPanel("gmic.f.z").component);
-    fireEvent.change(await screen.findByLabelText("Colour to place"), { target: { value: "#ff0000" } });
-    fireEvent.click(screen.getByRole("button", { name: "Place colours on the photo" }));
+    const toPlace = (await screen.findByLabelText("Colour to place")) as HTMLInputElement;
+    expect(JSON.parse(toPlace.dataset.pick!)).toEqual({ paramBag: {} });
+    fireEvent.change(toPlace, { target: { value: "0,100,50" } });
+    const place = screen.getByRole("button", { name: "Place colours on the photo" });
+    expect(place.title).toMatch(/^Press on the photo to place the colour/);
+    expect(screen.queryByText(/Press on the photo/)).toBeNull();
+    fireEvent.click(place);
+    expect(screen.getByRole("button", { name: "Done" }).title).toBe("Esc when done.");
     expect(screen.queryByLabelText("View Resolution")).toBeNull();
     cleanup();
     mountPlacing();
@@ -120,6 +168,14 @@ describe("Colorize", () => {
     expect(bag("z").data!.points).toEqual([[25, 25, 255, 0, 0]]);
     expect(rig.commits.at(-1)).toBe("G'MIC: Colorize [Interactive]: colour");
     expect(screen.getByRole("slider", { name: "Colorize [Interactive]: colour 1" })).toBeTruthy();
+    cleanup();
+    mount(lastPanel("gmic.f.z").component);
+    const placed = (await screen.findByLabelText("Colour 1")) as HTMLInputElement;
+    expect(placed.value).toBe("0,100,50");
+    fireEvent.change(placed, { target: { value: "240,100,50" } });
+    expect(bag("z").data!.points).toEqual([[25, 25, 0, 0, 255]]);
+    fireEvent.blur(placed);
+    expect(rig.commits.at(-1)).toBe("G'MIC: Colorize [Interactive]: colour");
   });
 });
 

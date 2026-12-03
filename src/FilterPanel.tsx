@@ -1,5 +1,5 @@
 // One installed filter or script as a Develop panel: its switch, its
-// settings for the open photo, and a note where its preview isn't at true
+// settings for the open photo, and a marker where its preview isn't at true
 // scale. A setting moved while it's off switches it on.
 
 import { React, api } from "./rt";
@@ -9,9 +9,7 @@ import { itemKey, readState, statePatch, withData, withValue, type Item, type It
 import { editorFor } from "./interactive";
 import { ensureCatalogue, openStore, shared, useInstalled, useShared } from "./state";
 import type { ParamValue } from "./gmic/params";
-import type { PreviewScale } from "./gmic/catalogue";
-
-const muted = { margin: 0, fontSize: 11, opacity: 0.7 } as const;
+import { filterOf, type PreviewScale } from "./gmic/catalogue";
 
 const SCALE_NOTE: Record<Exclude<PreviewScale, "any">, string> = {
   actual: "Its settings are in pixels: judge it at 100 %.",
@@ -45,12 +43,12 @@ function Body(props: { item: Item }) {
   React.useEffect(() => {
     if (item.kind === "filter") ensureCatalogue();
   }, [item.kind]);
-  const filter = item.kind === "filter" && catalogue ? catalogue.categories.flatMap((c) => c.filters).find((f) => f.command === item.command) : undefined;
+  const filter = item.kind === "filter" && catalogue ? (filterOf(catalogue, item) ?? undefined) : undefined;
 
   if (item.kind === "filter" && !catalogue) {
     return (
       <ui.Stack gap={6}>
-        <p style={muted}>{problem ? problem.text : "Reading G'MIC's filters…"}</p>
+        <ui.Text tone="muted">{problem ? problem.text : "Reading G'MIC's filters…"}</ui.Text>
         {problem && (
           <ui.Button size="sm" onClick={() => openStore("filters")}>
             Open the G'MIC store
@@ -60,23 +58,46 @@ function Body(props: { item: Item }) {
     );
   }
   if (item.kind === "filter" && !filter) {
-    return <p style={muted}>This G'MIC has no "{item.name}" filter. Update G'MIC's filters in Preferences, or remove it in the G'MIC store.</p>;
+    return (
+      <ui.Stack gap={6}>
+        <ui.Text tone="muted">This G'MIC has no "{item.name}" filter. Update G'MIC's filters in Preferences, or remove it in the G'MIC store.</ui.Text>
+      </ui.Stack>
+    );
   }
 
   const editor = filter?.interactive ? editorFor(filter.command) : undefined;
   const shownParams = editor ? params.filter((p) => "name" in p && editor.settings.includes(p.name)) : params;
   const change = (name: string, value: ParamValue) => write(item.id, withValue(readCurrent(item.id), name, value));
+  const notes = shownParams.flatMap((p) => (p.kind === "note" && p.text ? [p.text] : [])).join("\n\n");
+  const previewScale = editor?.previewScale ?? filter?.previewScale ?? "any";
+  const scale = previewScale !== "any" ? previewScale : null;
   return (
     <ui.Stack gap={8}>
-      <ui.Toggle
-        label="On"
-        checked={state?.on === true}
-        onChange={(on) => {
-          write(item.id, { on, values: readCurrent(item.id)?.values ?? values });
-          commit(`${item.name} ${on ? "on" : "off"}`);
-        }}
-      />
-      {filter && filter.previewScale !== "any" && <p style={muted}>{SCALE_NOTE[filter.previewScale]}</p>}
+      <ui.Row gap={6} justify="space-between">
+        <ui.Toggle
+          label="On"
+          checked={state?.on === true}
+          onChange={(on) => {
+            const current = readCurrent(item.id);
+            write(item.id, { ...current, on, values: current?.values ?? values });
+            commit(`${item.name} ${on ? "on" : "off"}`);
+          }}
+        />
+        {(scale || notes !== "") && (
+          <ui.Row gap={4}>
+            {scale && (
+              <span title={SCALE_NOTE[scale]}>
+                <ui.Badge>{scale === "actual" ? "100 %" : "Whole photo"}</ui.Badge>
+              </span>
+            )}
+            {notes !== "" && (
+              <span title={notes}>
+                <ui.Badge>Notes</ui.Badge>
+              </span>
+            )}
+          </ui.Row>
+        )}
+      </ui.Row>
       <ParamControls params={shownParams} values={values} onChange={change} onCommit={(name) => commit(`${item.name}: ${name.toLowerCase()}`)} />
       {editor?.Panel && filter && (
         <editor.Panel
@@ -89,16 +110,18 @@ function Body(props: { item: Item }) {
           commit={(label) => commit(label.replace(/^G'MIC: /, ""))}
         />
       )}
-      {shownParams.length === 0 && !editor && <p style={muted}>No settings.</p>}
+      {shownParams.length === 0 && !editor && <ui.Text tone="muted">No settings.</ui.Text>}
       {item.kind === "script" && (
         <ui.Button size="sm" variant="ghost" onClick={() => openStore("scripts", item.id)}>
           Edit script…
         </ui.Button>
       )}
       {state?.on && error && (
-        <p role="alert" style={{ ...muted, opacity: 1, whiteSpace: "pre-wrap" }}>
-          {error}
-        </p>
+        <div style={{ display: "grid", whiteSpace: "pre-wrap" }}>
+          <ui.Text role="alert" selectable>
+            {error}
+          </ui.Text>
+        </div>
       )}
     </ui.Stack>
   );
@@ -113,7 +136,7 @@ export function FilterPanel(props: { id: string }) {
   const item = useInstalled().find((i) => i.id === props.id);
   if (!item) return null;
   return (
-    <div style={{ padding: 8 }} onPointerDownCapture={() => shared().setState({ focus: props.id })}>
+    <div style={{ padding: 12 }} onPointerDownCapture={() => shared().setState({ focus: props.id })}>
       <Body item={item} />
     </div>
   );

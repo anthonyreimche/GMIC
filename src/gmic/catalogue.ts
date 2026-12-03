@@ -24,6 +24,47 @@ export interface Filter {
   /** The command opens G'MIC's own window to draw in (Curves, Warp …); its
    *  preview command replays what was drawn without it. */
   interactive?: boolean;
+  /** The command reads its settings back from a file that only its preview
+   *  command writes (Curves [Lab], [RGB] and [YCbCr]): run alone, as
+   *  Safelight runs it, it would apply what that file last held. */
+  settingsFile?: SettingsFile;
+}
+
+/** A settings file as its filters share it: one row per filter. */
+export interface SettingsFile {
+  /** The command that reads the file. */
+  reader: string;
+  /** The row this filter's settings fill. */
+  row: number;
+  /** What the reader makes with no file: every row straight. */
+  empty: string;
+}
+
+/** The settings files filters read back, keyed by filter command and preview
+ *  command, from their definitions: the reader (`<name>_configfile`) loads
+ *  the file or, with none, `empty`; the command calls it first thing; the
+ *  preview fills its own row with all but its last two arguments
+ *  (`sh. k,k,0,0 f. ${1--3}`). */
+function settingsFiles(text: string): Map<string, SettingsFile> {
+  const src = text.replace(/\r\n?/g, "\n");
+  const empties = new Map<string, string>();
+  for (const m of src.matchAll(/^([A-Za-z_]\w*_configfile)\s*:\s*\n[^\n]*\n\s*if isfile\([^\n]*\)\s+\$filename\s+else\s+([^"\n]+?)\s+fi\s*$/gm)) {
+    empties.set(m[1], m[2]);
+  }
+  const readers = new Map<string, string>();
+  for (const m of src.matchAll(/^([A-Za-z_]\w*)\s*:[^\n]*\n\s*([A-Za-z_]\w*_configfile)\s*$/gm)) {
+    if (empties.has(m[2])) readers.set(m[1], m[2]);
+  }
+  const files = new Map<string, SettingsFile>();
+  for (const m of src.matchAll(/^([A-Za-z_]\w*)\s*:\s*\n\s*([A-Za-z_]\w*_configfile)\s*\n\s*sh\.\s*(\d+),\3,0,0\s+f\.\s*\$\{1--3\}\s+rm\.\s*$/gm)) {
+    const [, preview, reader, row] = m;
+    const empty = empties.get(reader);
+    if (empty === undefined) continue;
+    for (const [command, read] of readers) {
+      if (read === reader && command !== preview) files.set(`${command} ${preview}`, { reader, row: Number(row), empty });
+    }
+  }
+  return files;
 }
 
 /** `preview(factor)` with no `+` or `*` after it is true at one zoom only:
@@ -72,6 +113,7 @@ export function parseFilterFile(text: string): Catalogue {
   const byCategory = new Map<string, Filter[]>();
   const folders: string[] = [];
   const interactive = interactiveCommands(text);
+  const files = settingsFiles(text);
   let current: Pending | null = null;
 
   const finish = () => {
@@ -80,7 +122,9 @@ export function parseFilterFile(text: string): Catalogue {
     current = null;
     if (!command || command === "_none_" || !category) return;
     const list = byCategory.get(category) ?? [];
-    list.push({ name, category, command, params: guiParams(lines), previewScale, preview, interactive: interactive.has(command) });
+    const filter: Filter = { name, category, command, params: guiParams(lines), previewScale, preview, interactive: interactive.has(command) };
+    const file = files.get(`${command} ${preview}`);
+    list.push(file ? { ...filter, settingsFile: file } : filter);
     byCategory.set(category, list);
   };
 
@@ -123,9 +167,16 @@ export function findFilter(catalogue: Catalogue, nameOrCommand: string): Filter 
   );
 }
 
-/** The filter a command runs. */
-export function filterByCommand(catalogue: Catalogue, command: string): Filter | null {
-  return allFilters(catalogue).find((f) => f.command === command) ?? null;
+type FilterRef = Pick<Filter, "name" | "command">;
+
+/** The same filter: several share a command, each with settings of its own. */
+export const sameFilter = (a: FilterRef, b: FilterRef): boolean => a.command === b.command && a.name === b.name;
+
+/** The filter an installed item names; by its command alone where G'MIC has
+ *  renamed it since. */
+export function filterOf(catalogue: Catalogue, ref: FilterRef): Filter | null {
+  const filters = allFilters(catalogue).filter((f) => f.command === ref.command);
+  return filters.find((f) => f.name === ref.name) ?? filters[0] ?? null;
 }
 
 /** Filters whose name, category or command hold every word of `query`. */

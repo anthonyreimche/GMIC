@@ -4,7 +4,7 @@
 
 import { parseFilterFile, type Catalogue } from "./catalogue";
 import { decodeCimg, encodeCimg, type Planar } from "./cimg";
-import { CATALOGUE, catalogueFile, commandFile, runArgs, stackArgs, stackFile, type Job } from "./script";
+import { CATALOGUE, catalogueFile, commandFile, runArgs, stackArgs, stackError, stackFile, type Job } from "./script";
 import type { KeptProgram, ProgramRunOptions, ProgramRunResult, ProgramsAPI } from "../safelight";
 
 export type Programs = Pick<ProgramsAPI, "list" | "run">;
@@ -154,6 +154,8 @@ export function createEngine(programs: Programs): GmicEngine {
         timeoutMs: RUN_TIMEOUT_MS,
         signal: options.signal,
         onOutput: options.onOutput,
+      }).catch((e: unknown) => {
+        throw e instanceof Error && e.constructor === Error ? new Error(stackError(e.message, jobs, options.vars)) : e;
       });
       const file = result.files["out.cimg"];
       const [first] = file ? decodeCimg(file) : [];

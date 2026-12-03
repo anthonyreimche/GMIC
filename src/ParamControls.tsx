@@ -2,37 +2,31 @@
 
 import { React, api } from "./rt";
 import type { Param, ParamValue, ParamValues } from "./gmic/params";
-
-const hex = (rgb: number[]) =>
-  `#${rgb
-    .slice(0, 3)
-    .map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0"))
-    .join("")}`;
-
-function parseHex(text: string): number[] | null {
-  const m = /^#?([0-9a-f]{6})$/i.exec(text.trim());
-  return m ? m[1].match(/../g)!.map((h) => parseInt(h, 16)) : null;
-}
+import { OWN_EFFECT_LEFT_OUT, useHsl } from "./colour";
 
 function ColourControl(props: { name: string; value: number[]; onChange(v: number[]): void; onCommit(): void }) {
   const ui = api.ui;
-  const [text, setText] = React.useState(hex(props.value));
-  React.useEffect(() => setText(hex(props.value)), [props.value]);
+  const [hsl, change] = useHsl(props.value);
   const alpha = props.value.length > 3 ? props.value[3] : null;
   return (
-    <ui.Field label={props.name}>
-      <ui.Row gap={6}>
-        <ui.TextInput
-          value={text}
-          aria-label={props.name}
-          onBlur={props.onCommit}
-          onChange={(t) => {
-            setText(t);
-            const rgb = parseHex(t);
-            if (rgb) props.onChange(alpha === null ? rgb : [...rgb, alpha]);
+    <ui.Row gap={6}>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <ui.ColourField
+          label={props.name}
+          hue={hsl.hue}
+          saturation={hsl.saturation}
+          lightness={hsl.lightness}
+          pick={OWN_EFFECT_LEFT_OUT}
+          onChange={(c) => {
+            const rgb = change(c);
+            props.onChange(alpha === null ? rgb : [...rgb, alpha]);
           }}
+          onCommit={props.onCommit}
         />
-        {alpha !== null && (
+      </div>
+      {alpha !== null && (
+        <>
+          <ui.Text tone="muted">Opacity</ui.Text>
           <ui.NumberInput
             value={alpha}
             min={0}
@@ -42,13 +36,54 @@ function ColourControl(props: { name: string; value: number[]; onChange(v: numbe
             onBlur={props.onCommit}
             onChange={(a) => props.onChange([...props.value.slice(0, 3), Math.max(0, Math.min(255, a))])}
           />
-        )}
-      </ui.Row>
-    </ui.Field>
+        </>
+      )}
+    </ui.Row>
   );
 }
 
-const noteStyle = { margin: 0, fontSize: 11, opacity: 0.7, whiteSpace: "pre-wrap" } as const;
+/** A slider's step: a round number near 1/200 of its range, fine enough to
+ *  land on its minimum and its default. */
+function sliderStep(p: { kind: "float" | "int"; min: number; max: number; default: number }): number {
+  if (p.kind === "int") return 1;
+  const raw = Math.max((p.max - p.min) / 200, 1e-4);
+  const e = 10 ** Math.floor(Math.log10(raw));
+  let step = Number(([1, 2, 5].map((m) => m * e).find((s) => s >= raw) ?? 10 * e).toPrecision(1));
+  const offGrid = (v: number) => Math.abs(v - Math.round(v / step) * step) > step * 1e-6;
+  while ((offGrid(p.min) || offGrid(p.default)) && step > 1e-4) step = Number((step / 10).toPrecision(1));
+  return step;
+}
+
+/** `value` on the slider's steps, as the slider reports its own values: it
+ *  prints the value it is given as it is. */
+function snapped(value: number, min: number, step: number): number {
+  const decimals = (String(step).split(".")[1] ?? "").length;
+  return Number((Math.round((value - min) / step) * step + min).toFixed(decimals));
+}
+
+/** A point's step, in % of the photo. */
+export const POINT_STEP = 0.01;
+export const snapPercent = (v: number): number => Number(v.toFixed(2));
+
+/** A point's label: G'MIC's own names often carry the unit already. */
+const pointLabel = (name: string) => (name.includes("%") ? name : `${name} (%)`);
+
+const isSlider = (p: Param): p is Extract<Param, { kind: "float" | "int" }> => p.kind === "float" || p.kind === "int";
+const drawsNothing = (p: Param) => p.kind === "note" || p.kind === "fixed" || p.kind === "link";
+
+type Indexed = { p: Param; i: number };
+
+/** Runs of consecutive sliders, each other param on its own. */
+function rows(params: readonly Param[]): Indexed[][] {
+  const out: Indexed[][] = [];
+  params.forEach((p, i) => {
+    if (drawsNothing(p)) return;
+    const last = out.at(-1);
+    if (last && isSlider(p) && isSlider(last[0].p)) last.push({ p, i });
+    else out.push([{ p, i }]);
+  });
+  return out;
+}
 
 /** Each change goes to `onChange` as it happens; `onCommit` ends a gesture
  *  (a slider's release, a field's blur, a click) as one undo step. */
@@ -64,91 +99,96 @@ export function ParamControls(props: {
     props.onChange(name, value);
     props.onCommit(name);
   };
+  const control = ({ p, i }: Indexed) => {
+    switch (p.kind) {
+      case "float":
+      case "int": {
+        const step = sliderStep(p);
+        return (
+          <Slider
+            key={i}
+            label={p.name}
+            value={snapped(Number(props.values[p.name] ?? p.default), p.min, step)}
+            min={p.min}
+            max={p.max}
+            step={step}
+            defaultValue={p.default}
+            onChange={(v) => props.onChange(p.name, p.kind === "int" ? Math.round(v) : v)}
+            onCommit={() => props.onCommit(p.name)}
+          />
+        );
+      }
+      case "bool":
+        return (
+          <ui.Toggle key={i} label={p.name} checked={props.values[p.name] === true} onChange={(v) => now(p.name, v)} />
+        );
+      case "choice":
+        return (
+          <ui.Field key={i} label={p.name}>
+            <ui.Select
+              ariaLabel={p.name}
+              value={String(props.values[p.name] ?? p.default)}
+              options={p.choices.map((label, n) => ({ value: String(n), label }))}
+              onChange={(v) => now(p.name, Number(v))}
+            />
+          </ui.Field>
+        );
+      case "color": {
+        const value = props.values[p.name];
+        return (
+          <ColourControl
+            key={i}
+            name={p.name}
+            value={Array.isArray(value) ? value : p.default}
+            onChange={(v) => props.onChange(p.name, v)}
+            onCommit={() => props.onCommit(p.name)}
+          />
+        );
+      }
+      case "point": {
+        const value = props.values[p.name];
+        const [x, y] = (Array.isArray(value) ? value : p.default).map(snapPercent);
+        return (
+          <ui.Field key={i} label={pointLabel(p.name)}>
+            <ui.Row gap={6}>
+              <ui.Text tone="muted">X</ui.Text>
+              <ui.NumberInput value={x} step={POINT_STEP} width="5em" aria-label={`${p.name} x`} onBlur={() => props.onCommit(p.name)} onChange={(v) => props.onChange(p.name, [v, y])} />
+              <ui.Text tone="muted">Y</ui.Text>
+              <ui.NumberInput value={y} step={POINT_STEP} width="5em" aria-label={`${p.name} y`} onBlur={() => props.onCommit(p.name)} onChange={(v) => props.onChange(p.name, [x, v])} />
+            </ui.Row>
+          </ui.Field>
+        );
+      }
+      case "text":
+        return (
+          <ui.Field key={i} label={p.name}>
+            <ui.TextInput
+              aria-label={p.name}
+              value={String(props.values[p.name] ?? p.default)}
+              onBlur={() => props.onCommit(p.name)}
+              onChange={(v) => props.onChange(p.name, v)}
+            />
+          </ui.Field>
+        );
+      case "separator":
+        return <div key={i} style={{ height: 4 }} />;
+      case "note":
+      case "fixed":
+      case "link":
+        return null;
+    }
+  };
   return (
     <ui.Stack gap={6}>
-      {props.params.map((p, i) => {
-        switch (p.kind) {
-          case "float":
-          case "int": {
-            const value = Number(props.values[p.name] ?? p.default);
-            const step = p.kind === "int" ? 1 : Math.max((p.max - p.min) / 200, 0.0001);
-            return (
-              <Slider
-                key={i}
-                label={p.name}
-                value={value}
-                min={p.min}
-                max={p.max}
-                step={step}
-                defaultValue={p.default}
-                onChange={(v) => props.onChange(p.name, p.kind === "int" ? Math.round(v) : v)}
-                onCommit={() => props.onCommit(p.name)}
-              />
-            );
-          }
-          case "bool":
-            return (
-              <ui.Toggle key={i} label={p.name} checked={props.values[p.name] === true} onChange={(v) => now(p.name, v)} />
-            );
-          case "choice":
-            return (
-              <ui.Field key={i} label={p.name}>
-                <ui.Select
-                  ariaLabel={p.name}
-                  value={String(props.values[p.name] ?? p.default)}
-                  options={p.choices.map((label, n) => ({ value: String(n), label }))}
-                  onChange={(v) => now(p.name, Number(v))}
-                />
-              </ui.Field>
-            );
-          case "color": {
-            const value = props.values[p.name];
-            return (
-              <ColourControl
-                key={i}
-                name={p.name}
-                value={Array.isArray(value) ? value : p.default}
-                onChange={(v) => props.onChange(p.name, v)}
-                onCommit={() => props.onCommit(p.name)}
-              />
-            );
-          }
-          case "point": {
-            const value = props.values[p.name];
-            const [x, y] = Array.isArray(value) ? value : p.default;
-            return (
-              <ui.Field key={i} label={`${p.name} (%)`}>
-                <ui.Row gap={6}>
-                  <ui.NumberInput value={x} width="5em" aria-label={`${p.name} x`} onBlur={() => props.onCommit(p.name)} onChange={(v) => props.onChange(p.name, [v, y])} />
-                  <ui.NumberInput value={y} width="5em" aria-label={`${p.name} y`} onBlur={() => props.onCommit(p.name)} onChange={(v) => props.onChange(p.name, [x, v])} />
-                </ui.Row>
-              </ui.Field>
-            );
-          }
-          case "text":
-            return (
-              <ui.Field key={i} label={p.name}>
-                <ui.TextInput
-                  aria-label={p.name}
-                  value={String(props.values[p.name] ?? p.default)}
-                  onBlur={() => props.onCommit(p.name)}
-                  onChange={(v) => props.onChange(p.name, v)}
-                />
-              </ui.Field>
-            );
-          case "note":
-            return p.text ? (
-              <p key={i} style={noteStyle}>
-                {p.text}
-              </p>
-            ) : null;
-          case "separator":
-            return <div key={i} style={{ height: 4 }} />;
-          case "fixed":
-          case "link":
-            return null;
-        }
-      })}
+      {rows(props.params).map((row) =>
+        isSlider(row[0].p) ? (
+          <ui.Stack key={`s${row[0].i}`} gap={2}>
+            {row.map(control)}
+          </ui.Stack>
+        ) : (
+          control(row[0])
+        ),
+      )}
     </ui.Stack>
   );
 }

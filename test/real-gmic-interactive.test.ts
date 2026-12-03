@@ -80,4 +80,11 @@ describe.skipIf(!EXE)("interactive editors' jobs on a real gmic", () => {
     expect(at(out, 0, 10, 10)).toBeGreaterThan(at(out, 2, 10, 10) + 30);
     expect(at(out, 2, 54, 54)).toBeGreaterThan(at(out, 0, 54, 54) + 30);
   });
+
+  it("Colorize: one colour point colours a grey photo", async () => {
+    const grey: Planar = { width: 64, height: 64, channels: 3, data: new Float32Array(64 * 64 * 3).fill(128) };
+    const out = await run(grey, colorizeJob({ "Input Type": 0 }, { points: [[25, 25, 255, 0, 0]] }));
+    expect(at(out, 0, 10, 10)).toBeGreaterThan(at(out, 2, 10, 10) + 30);
+    expect(at(out, 0, 54, 54)).toBeGreaterThan(at(out, 2, 54, 54) + 30);
+  });
 });

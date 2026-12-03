@@ -23,6 +23,10 @@ function rig() {
       log.push("capture");
       return frame(area);
     },
+    captureWhole: async () => {
+      log.push("capture whole");
+      return frame();
+    },
     run: async (input: Planar) => {
       log.push("run");
       if (hold) await new Promise<void>((r) => (release = r));
@@ -184,6 +188,19 @@ describe("PreviewController", () => {
     expect(r.log).toEqual(["view 2 0,0,1,1 0,0,1,1", "view 1 0,0,1,1 0,0,1,1"]);
   });
 
+  it("a fix that goes back to a result already made clears the error with it", async () => {
+    const r = rig();
+    const c = new PreviewController(r.io);
+    c.update(request({ stack: [step(true, 1)] }));
+    await settle(200);
+    r.fail(new Error("G'MIC: *** Unknown command"));
+    c.update(request({ stack: [step(true, 2)] }));
+    await settle(200);
+    r.log.length = 0;
+    c.update(request({ stack: [step(true, 1)] }));
+    expect(r.log).toEqual(["view 1 0,0,1,1 0,0,1,1", "idle"]);
+  });
+
   it("keeps recent results: going back to one already made shows it at once, with no run", async () => {
     const r = rig();
     const c = new PreviewController(r.io);
@@ -266,6 +283,42 @@ describe("PreviewController", () => {
     c.update(request({ area: [0.25, 0.5, 0.5, 0.5] }));
     await settle(200);
     expect(r.log).toContain("view 1 0.25,0.5,0.5,0.5 0,0,1,1");
+  });
+});
+
+describe("a step that needs the whole photo", () => {
+  const ZOOMED: Area = [0.25, 0.25, 0.5, 0.5];
+  const views = (log: string[]) => log.filter((l) => l.startsWith("view"));
+
+  it("zoomed in, runs on the whole frame and lays its change over the view, so colours placed outside it still reach it", async () => {
+    const r = rig();
+    r.showArea(ZOOMED);
+    const c = new PreviewController(r.io);
+    c.update(request({ whole: true, area: ZOOMED }));
+    await settle();
+    expect(r.log).toContain("capture whole");
+    expect(r.log).not.toContain("capture");
+    expect(views(r.log)).toEqual(["view 2 0,0,1,1 0,0,1,1"]);
+  });
+
+  it("panning while zoomed in keeps the whole-frame result without running again", async () => {
+    const r = rig();
+    const c = new PreviewController(r.io);
+    c.update(request({ whole: true, area: ZOOMED }));
+    await settle();
+    c.update(request({ whole: true, area: [0.4, 0.4, 0.5, 0.5] }));
+    await settle();
+    expect(r.log.filter((l) => l === "run")).toHaveLength(1);
+  });
+
+  it("with the whole photo in view, runs on the view as before and shows the result itself", async () => {
+    const r = rig();
+    const c = new PreviewController(r.io);
+    c.update(request({ whole: true }));
+    await settle();
+    expect(r.log).toContain("capture");
+    expect(r.log).not.toContain("capture whole");
+    expect(views(r.log)).toEqual(["view 1 0,0,1,1 0,0,1,1"]);
   });
 });
 

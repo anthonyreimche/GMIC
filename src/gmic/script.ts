@@ -12,9 +12,10 @@ export const ENTRY = "_safelight_job";
 
 export type Job =
   /** A G'MIC command line: a pipeline, or a filter with its arguments. */
-  | { kind: "line"; line: string }
-  /** A script's source, and the argument list its parameters make. */
-  | { kind: "script"; source: string; args: string };
+  | { kind: "line"; line: string; name?: string }
+  /** A script's source, and the argument list its parameters make. `own`:
+   *  the person wrote it, so an error names its line. */
+  | { kind: "script"; source: string; args: string; name?: string; own?: boolean };
 
 const DEFINITION = /^[A-Za-z_][A-Za-z0-9_]*\s*:/m;
 
@@ -58,27 +59,62 @@ const MAIN = /^main(\s*:)/m;
  *  on G'MIC's 0–255 scale: each job in turn, keeping the first image between
  *  them, and `vars` set first (the ones G'MIC-Qt sets for its filters). */
 export function stackFile(jobs: readonly Job[], vars: Readonly<Record<string, string | number>> = {}): string {
+  return stackLayout(jobs, vars).text;
+}
+
+/** A stack's command file, and the file line (from 1) each job's source
+ *  starts on. */
+function stackLayout(jobs: readonly Job[], vars: Readonly<Record<string, string | number>>): { text: string; starts: number[] } {
   const calls: string[] = [];
   const definitions: string[] = [];
+  /** Lines in each definition before its source: its header, or none. */
+  const headers: number[] = [];
   jobs.forEach((raw, i) => {
     const job: Job = raw.kind === "script" ? { ...raw, source: raw.source.replace(/\r\n?/g, "\n") } : raw;
     const step = `_sl_step_${i + 1}`;
     if (job.kind === "line") {
       calls.push(step);
+      headers.push(1);
       definitions.push(`${step} :\n${indent(job.line)}\n`);
     } else if (definesCommands(job.source)) {
       if (!MAIN.test(job.source)) throw new Error("A script that defines commands needs one called main: that's where it starts.");
       const main = `_sl_main_${i + 1}`;
       calls.push(call(main, job.args));
+      headers.push(0);
       definitions.push(`${job.source.replace(MAIN, `${main}$1`).replace(/\s*$/, "")}\n`);
     } else {
       calls.push(call(step, job.args));
+      headers.push(1);
       definitions.push(`${step} :\n${indent(job.source)}\n`);
     }
   });
   const sets = Object.entries(vars).map(([name, value]) => `  ${name}=${value}`);
   const run = [`${STACK_RUN} :`, ...sets, ...calls.flatMap((c) => [`  ${c}`, "  k[0]"]), "  cut 0,255", ""].join("\n");
-  return [run, ...definitions].join("\n");
+  const text = [run, ...definitions].join("\n");
+  const linesIn = (s: string) => s.split("\n").length - 1;
+  let at = linesIn(run) + 2;
+  const starts = definitions.map((d, i) => {
+    const start = at + headers[i];
+    at += linesIn(d) + 1;
+    return start;
+  });
+  return { text, starts };
+}
+
+const STEP_ERROR = /\*\*\* Error in \.\/_safelight_stack\/_sl_(?:step|main)_(\d+)\/\S*(?: \(file 'job\.gmic', line #(\d+)\))?/g;
+
+/** G'MIC's error from a stack's run, placed by the step it came from: that
+ *  step's name and, in a script the person wrote, its own line. */
+export function stackError(message: string, jobs: readonly Job[], vars: Readonly<Record<string, string | number>> = {}): string {
+  const { starts } = stackLayout(jobs, vars);
+  return message.replace(STEP_ERROR, (whole: string, index: string, fileLine?: string) => {
+    const i = Number(index) - 1;
+    const job = jobs[i];
+    if (!job?.name) return whole;
+    const line = fileLine === undefined ? 0 : Number(fileLine) - starts[i] + 1;
+    const place = job.kind === "script" && job.own && line >= 1 ? `, line ${line}` : "";
+    return `*** Error in ${job.name}${place}`;
+  });
 }
 
 /** The command line that runs a stack's command file on input.cimg. */

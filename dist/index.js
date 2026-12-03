@@ -203,10 +203,26 @@ function h(e) {
 //#endregion
 //#region src/gmic/catalogue.ts
 function g(e) {
+	let t = e.replace(/\r\n?/g, "\n"), n = /* @__PURE__ */ new Map();
+	for (let e of t.matchAll(/^([A-Za-z_]\w*_configfile)\s*:\s*\n[^\n]*\n\s*if isfile\([^\n]*\)\s+\$filename\s+else\s+([^"\n]+?)\s+fi\s*$/gm)) n.set(e[1], e[2]);
+	let r = /* @__PURE__ */ new Map();
+	for (let e of t.matchAll(/^([A-Za-z_]\w*)\s*:[^\n]*\n\s*([A-Za-z_]\w*_configfile)\s*$/gm)) n.has(e[2]) && r.set(e[1], e[2]);
+	let i = /* @__PURE__ */ new Map();
+	for (let e of t.matchAll(/^([A-Za-z_]\w*)\s*:\s*\n\s*([A-Za-z_]\w*_configfile)\s*\n\s*sh\.\s*(\d+),\3,0,0\s+f\.\s*\$\{1--3\}\s+rm\.\s*$/gm)) {
+		let [, t, a, o] = e, s = n.get(a);
+		if (s !== void 0) for (let [e, n] of r) n === a && e !== t && i.set(`${e} ${t}`, {
+			reader: a,
+			row: Number(o),
+			empty: s
+		});
+	}
+	return i;
+}
+function _(e) {
 	let t = /\(\s*([\d.]+)\s*\)\s*([+*]?)\s*$/.exec((e ?? "").split(":")[0]);
 	return !t || t[2] ? "any" : Number(t[1]) === 0 ? "actual" : "whole";
 }
-var _ = /* @__PURE__ */ new Set([
+var v = /* @__PURE__ */ new Set([
 	"",
 	"_none_",
 	"gui_no_preview"
@@ -214,36 +230,39 @@ var _ = /* @__PURE__ */ new Set([
 function ee(e, t) {
 	if (e === void 0) return t;
 	let n = e.split(":")[0].replace(/\(.*$/, "").trim();
-	return _.has(n) ? null : n;
+	return v.has(n) ? null : n;
 }
 function te(e) {
 	return new Set([...e.matchAll(/^([A-Za-z_][A-Za-z0-9_]*)\s*:[^\n]*\bgui_check_x11_gdi32\s+0\b/gm)].map((e) => e[1]));
 }
 function ne(e) {
-	let t = /for version (\d+(?:\.\d+)*)/.exec(e.slice(0, 2e3))?.[1] ?? "", n = /* @__PURE__ */ new Map(), r = [], o = te(e), s = null, c = () => {
-		if (!s) return;
-		let { name: e, category: t, command: r, preview: i, previewScale: a, lines: c } = s;
-		if (s = null, !r || r === "_none_" || !t) return;
-		let l = n.get(t) ?? [];
-		l.push({
+	let t = /for version (\d+(?:\.\d+)*)/.exec(e.slice(0, 2e3))?.[1] ?? "", n = /* @__PURE__ */ new Map(), r = [], o = te(e), s = g(e), c = null, l = () => {
+		if (!c) return;
+		let { name: e, category: t, command: r, preview: i, previewScale: a, lines: l } = c;
+		if (c = null, !r || r === "_none_" || !t) return;
+		let u = n.get(t) ?? [], d = {
 			name: e,
 			category: t,
 			command: r,
-			params: h(c),
+			params: h(l),
 			previewScale: a,
 			preview: i,
 			interactive: o.has(r)
-		}), n.set(t, l);
+		}, f = s.get(`${r} ${i}`);
+		u.push(f ? {
+			...d,
+			settingsFile: f
+		} : d), n.set(t, u);
 	};
 	for (let t of a(e)) {
 		let e = /^#@gui (.*)$/.exec(t);
 		if (!e) continue;
 		let n = e[1];
 		if (/^\s*:/.test(n)) {
-			s?.lines.push(n.replace(/^\s*:/, ""));
+			c?.lines.push(n.replace(/^\s*:/, ""));
 			continue;
 		}
-		c();
+		l();
 		let a = n.indexOf(":");
 		if (a < 0) {
 			let e = /^_*/.exec(n)[0].length;
@@ -252,17 +271,17 @@ function ne(e) {
 			t && r.push(t);
 			continue;
 		}
-		let o = n.slice(a + 1).split(","), l = o[0].split(":")[0].trim();
-		s = {
+		let o = n.slice(a + 1).split(","), s = o[0].split(":")[0].trim();
+		c = {
 			name: i(n.slice(0, a)),
 			category: r.join(" › "),
-			command: l,
-			preview: ee(o[1], l),
-			previewScale: g(o[1]),
+			command: s,
+			preview: ee(o[1], s),
+			previewScale: _(o[1]),
 			lines: []
 		};
 	}
-	return c(), {
+	return l(), {
 		version: t,
 		categories: [...n].map(([e, t]) => ({
 			name: e,
@@ -277,8 +296,10 @@ function ie(e, t) {
 	let n = t.trim().toLowerCase(), r = re(e);
 	return r.find((e) => e.name.toLowerCase() === n) ?? r.find((e) => e.command.toLowerCase() === n) ?? null;
 }
-function ae(e, t) {
-	return re(e).find((e) => e.command === t) ?? null;
+var ae = (e, t) => e.command === t.command && e.name === t.name;
+function y(e, t) {
+	let n = re(e).filter((e) => e.command === t.command);
+	return n.find((e) => e.name === t.name) ?? n[0] ?? null;
 }
 function oe(e, t) {
 	let n = t.toLowerCase().split(/\s+/).filter(Boolean);
@@ -289,7 +310,7 @@ function oe(e, t) {
 }
 //#endregion
 //#region src/gmic/cimg.ts
-var v = {
+var b = {
 	bool: {
 		bytes: 1,
 		read: (e, t) => e.getUint8(t)
@@ -347,7 +368,7 @@ var v = {
 		read: (e, t, n) => e.getFloat64(t, n)
 	}
 };
-v.uint8 = v.uchar, v.int8 = v.char, v.uint16 = v.ushort, v.int16 = v.short, v.uint32 = v.uint, v.int32 = v.int, v.float32 = v.float, v.float64 = v.double;
+b.uint8 = b.uchar, b.int8 = b.char, b.uint16 = b.ushort, b.int16 = b.short, b.uint32 = b.uint, b.int32 = b.int, b.float32 = b.float, b.float64 = b.double;
 var se = 10;
 function ce(e, t) {
 	let n = e.indexOf(se, t);
@@ -367,7 +388,7 @@ function le(e) {
 function ue(e) {
 	let t = ce(e, 0), n = /^(\d+)\s+(unsigned char|[a-z0-9_]+)\s+(little_endian|big_endian)/.exec(t.text);
 	if (!n) throw Error("G'MIC's result isn't an image file Safelight can read.");
-	let r = Number(n[1]), i = v[n[2]];
+	let r = Number(n[1]), i = b[n[2]];
 	if (!i) throw Error(`G'MIC's result holds ${n[2]} values, which Safelight can't read.`);
 	let a = n[3] === "little_endian", o = new DataView(e.buffer, e.byteOffset, e.byteLength), s = [], c = t.next;
 	for (let t = 0; t < r; t++) {
@@ -417,7 +438,7 @@ var pe = "_safelight_run", me = "_safelight_job", he = /^[A-Za-z_][A-Za-z0-9_]*\
 function ge(e) {
 	return he.test(e);
 }
-var y = (e, t) => t ? `${e} ${t}` : e, b = (e) => e.split(/\r?\n/).map((e) => e.trim() === "" ? "" : `  ${e}`).join("\n");
+var x = (e, t) => t ? `${e} ${t}` : e, S = (e) => e.split(/\r?\n/).map((e) => e.trim() === "" ? "" : `  ${e}`).join("\n");
 function _e(e, t) {
 	return [
 		`${pe} :`,
@@ -429,39 +450,58 @@ function _e(e, t) {
 }
 function ve(e, t = 16) {
 	let n = (e) => _e(e, t);
-	if (e.kind === "line") return `${n(me)}\n${me} :\n${b(e.line)}\n`;
+	if (e.kind === "line") return `${n(me)}\n${me} :\n${S(e.line)}\n`;
 	if (ge(e.source)) {
 		if (!/^main\s*:/m.test(e.source)) throw Error("This script defines commands, so it needs one called main: that's where it starts.");
-		return `${n(y("main", e.args))}\n${e.source}\n`;
+		return `${n(x("main", e.args))}\n${e.source}\n`;
 	}
 	let r = `${me}_body`;
-	return `${n(y(r, e.args))}\n${r} :\n${b(e.source)}\n`;
+	return `${n(x(r, e.args))}\n${r} :\n${S(e.source)}\n`;
 }
 var ye = "_safelight_stack", be = /^main(\s*:)/m;
 function xe(e, t = {}) {
-	let n = [], r = [];
+	return Se(e, t).text;
+}
+function Se(e, t) {
+	let n = [], r = [], i = [];
 	e.forEach((e, t) => {
-		let i = e.kind === "script" ? {
+		let a = e.kind === "script" ? {
 			...e,
 			source: e.source.replace(/\r\n?/g, "\n")
-		} : e, a = `_sl_step_${t + 1}`;
-		if (i.kind === "line") n.push(a), r.push(`${a} :\n${b(i.line)}\n`);
-		else if (ge(i.source)) {
-			if (!be.test(i.source)) throw Error("A script that defines commands needs one called main: that's where it starts.");
+		} : e, o = `_sl_step_${t + 1}`;
+		if (a.kind === "line") n.push(o), i.push(1), r.push(`${o} :\n${S(a.line)}\n`);
+		else if (ge(a.source)) {
+			if (!be.test(a.source)) throw Error("A script that defines commands needs one called main: that's where it starts.");
 			let e = `_sl_main_${t + 1}`;
-			n.push(y(e, i.args)), r.push(`${i.source.replace(be, `${e}$1`).replace(/\s*$/, "")}\n`);
-		} else n.push(y(a, i.args)), r.push(`${a} :\n${b(i.source)}\n`);
+			n.push(x(e, a.args)), i.push(0), r.push(`${a.source.replace(be, `${e}$1`).replace(/\s*$/, "")}\n`);
+		} else n.push(x(o, a.args)), i.push(1), r.push(`${o} :\n${S(a.source)}\n`);
 	});
-	let i = Object.entries(t).map(([e, t]) => `  ${e}=${t}`);
-	return [[
+	let a = Object.entries(t).map(([e, t]) => `  ${e}=${t}`), o = [
 		`${ye} :`,
-		...i,
+		...a,
 		...n.flatMap((e) => [`  ${e}`, "  k[0]"]),
 		"  cut 0,255",
 		""
-	].join("\n"), ...r].join("\n");
+	].join("\n"), s = [o, ...r].join("\n"), c = (e) => e.split("\n").length - 1, l = c(o) + 2;
+	return {
+		text: s,
+		starts: r.map((e, t) => {
+			let n = l + i[t];
+			return l += c(e) + 1, n;
+		})
+	};
 }
-function Se() {
+var Ce = /\*\*\* Error in \.\/_safelight_stack\/_sl_(?:step|main)_(\d+)\/\S*(?: \(file 'job\.gmic', line #(\d+)\))?/g;
+function we(e, t, n = {}) {
+	let { starts: r } = Se(t, n);
+	return e.replace(Ce, (e, n, i) => {
+		let a = Number(n) - 1, o = t[a];
+		if (!o?.name) return e;
+		let s = i === void 0 ? 0 : Number(i) - r[a] + 1, c = o.kind === "script" && o.own && s >= 1 ? `, line ${s}` : "";
+		return `*** Error in ${o.name}${c}`;
+	});
+}
+function Te() {
 	return [
 		"-v",
 		"0",
@@ -473,7 +513,7 @@ function Se() {
 		"out.cimg,float32"
 	];
 }
-function Ce(e, t, n = !1) {
+function Ee(e, t, n = !1) {
 	let r = {
 		_host: "safelight",
 		_input_layers: 1,
@@ -492,16 +532,16 @@ function Ce(e, t, n = !1) {
 		_preview_enabled: 1
 	}), r;
 }
-var we = "_safelight_catalogue";
-function Te() {
+var De = "_safelight_catalogue";
+function Oe() {
 	return [
-		`${we} :`,
+		`${De} :`,
 		"  l[] { i cimgz:${_path_rc}update$_version.gmic onfail l[] { it ${_path_rc}update$_version.gmic onfail } }",
 		"  if $! o[-1] raw:filters.gmic,uint8 fi",
 		""
 	].join("\n");
 }
-function Ee() {
+function ke() {
 	return [
 		"-v",
 		"0",
@@ -513,20 +553,20 @@ function Ee() {
 		"out.png,16"
 	];
 }
-function x(e) {
+function C(e) {
 	return h(o(e));
 }
 //#endregion
 //#region src/gmic/engine.ts
-var De = class extends Error {
+var Ae = class extends Error {
 	constructor() {
 		super("G'MIC isn't set up. Set it up in Preferences ▸ G'MIC, or from the G'MIC store."), this.name = "NotSetUpError";
 	}
-}, Oe = class extends Error {
+}, je = class extends Error {
 	constructor() {
 		super("G'MIC has no filter list yet: it comes with G'MIC's update. Run gmic update, or choose Download filters in the G'MIC store."), this.name = "NeedsUpdateError";
 	}
-}, ke = [
+}, Me = [
 	137,
 	80,
 	78,
@@ -535,23 +575,23 @@ var De = class extends Error {
 	10,
 	26,
 	10
-], Ae = 36e5, S = 3e5;
-function je(e) {
-	if (!(e.length > 24 && ke.every((t, n) => e[n] === t))) throw Error("Safelight's render isn't a PNG.");
+], Ne = 36e5, w = 3e5;
+function Pe(e) {
+	if (!(e.length > 24 && Me.every((t, n) => e[n] === t))) throw Error("Safelight's render isn't a PNG.");
 	return e[24];
 }
-var Me = /\u001b\[[0-9;]*[A-Za-z]/g, Ne = (e) => e.replace(Me, "").replace(/\r/g, "");
-function Pe(e) {
+var Fe = /\u001b\[[0-9;]*[A-Za-z]/g, Ie = (e) => e.replace(Fe, "").replace(/\r/g, "");
+function Le(e) {
 	if (e.killed === "timeout") return "G'MIC took too long and was stopped.";
 	if (e.killed === "cancelled") return "Stopped.";
-	let t = Ne(e.stderr).split("\n").map((e) => e.replace(/^\s*\[gmic\]\s?/, "").trim()).filter(Boolean), n = t.filter((e) => e.includes("***")), r = n.length > 0 ? n : t.slice(-6);
+	let t = Ie(e.stderr).split("\n").map((e) => e.replace(/^\s*\[gmic\]\s?/, "").trim()).filter(Boolean), n = t.filter((e) => e.includes("***")), r = n.length > 0 ? n : t.slice(-6);
 	return r.length > 0 ? `G'MIC: ${r.join("\n")}` : `G'MIC stopped with exit code ${e.exitCode ?? "unknown"}.`;
 }
-var Fe = (e) => new TextEncoder().encode(e);
-function Ie(e) {
+var Re = (e) => new TextEncoder().encode(e);
+function ze(e) {
 	return Object.keys(e).filter((e) => /^out(_\d+)?\.png$/.test(e)).sort().map((t) => e[t]);
 }
-function Le(e) {
+function Be(e) {
 	let t = null;
 	async function n() {
 		let [t] = await e.list();
@@ -559,13 +599,13 @@ function Le(e) {
 	}
 	async function r() {
 		let e = await n();
-		if (!e) throw new De();
+		if (!e) throw new Ae();
 		return e.token;
 	}
 	async function i(t, n) {
 		let i = await e.run(await r(), t, n);
 		if (i.killed === "cancelled") throw new DOMException("Stopped.", "AbortError");
-		if (i.exitCode !== 0 || i.killed) throw Error(Pe(i));
+		if (i.exitCode !== 0 || i.killed) throw Error(Le(i));
 		return i;
 	}
 	async function a(e) {
@@ -574,14 +614,14 @@ function Le(e) {
 			"0",
 			"-m",
 			"catalogue.gmic",
-			we
+			De
 		], {
-			files: { "catalogue.gmic": Fe(Te()) },
+			files: { "catalogue.gmic": Re(Oe()) },
 			outputs: ["filters.gmic"],
-			timeoutMs: S,
+			timeoutMs: w,
 			signal: e.signal
 		})).files["filters.gmic"], n = t ? ne(new TextDecoder().decode(t)) : null;
-		if (!n || n.categories.length === 0) throw new Oe();
+		if (!n || n.categories.length === 0) throw new je();
 		return n;
 	}
 	async function o(e = {}) {
@@ -600,13 +640,13 @@ function Le(e) {
 	return {
 		program: n,
 		async run(e, t, n = {}) {
-			let r = je(e) === 16 ? 16 : 8, a = Ie((await i(Ee(), {
+			let r = Pe(e) === 16 ? 16 : 8, a = ze((await i(ke(), {
 				files: {
 					"input.png": e,
-					"job.gmic": Fe(ve(t, r))
+					"job.gmic": Re(ve(t, r))
 				},
 				outputs: ["out.png", "out_*"],
-				timeoutMs: Ae,
+				timeoutMs: Ne,
 				signal: n.signal,
 				onOutput: n.onOutput
 			})).files);
@@ -614,15 +654,17 @@ function Le(e) {
 			return a;
 		},
 		async runStack(e, t, n = {}) {
-			let r = (await i(Se(), {
+			let r = (await i(Te(), {
 				files: {
 					"input.cimg": le(e),
-					"job.gmic": Fe(xe(t, n.vars))
+					"job.gmic": Re(xe(t, n.vars))
 				},
 				outputs: ["out.cimg"],
-				timeoutMs: Ae,
+				timeoutMs: Ne,
 				signal: n.signal,
 				onOutput: n.onOutput
+			}).catch((e) => {
+				throw e instanceof Error && e.constructor === Error ? Error(we(e.message, t, n.vars)) : e;
 			})).files["out.cimg"], [a] = r ? ue(r) : [];
 			if (!a) throw Error("G'MIC left no image.");
 			return a;
@@ -634,18 +676,18 @@ function Le(e) {
 				"0",
 				"update"
 			], {
-				timeoutMs: S,
+				timeoutMs: w,
 				signal: e.signal,
 				onOutput: e.onOutput
 			}), t = null, o(e);
 		},
 		async version() {
-			let e = await i(["version"], { timeoutMs: S });
-			return /(\d+\.\d+\.\d+)/.exec(Ne(e.stdout + e.stderr))?.[1] ?? "unknown";
+			let e = await i(["version"], { timeoutMs: w });
+			return /(\d+\.\d+\.\d+)/.exec(Ie(e.stdout + e.stderr))?.[1] ?? "unknown";
 		},
 		async help(e) {
-			let t = await i(["help", e], { timeoutMs: S });
-			return Ne(t.stdout || t.stderr).replace(/^\n+|\s+$/g, "");
+			let t = await i(["help", e], { timeoutMs: w });
+			return Ie(t.stdout || t.stderr).replace(/^\n+|\s+$/g, "");
 		},
 		reset() {
 			t = null;
@@ -654,57 +696,60 @@ function Le(e) {
 }
 //#endregion
 //#region src/gmic/params.ts
-function C(e) {
+function T(e) {
 	return e.kind !== "fixed" && e.kind !== "note" && e.kind !== "link" && e.kind !== "separator";
 }
-function Re(e) {
+function Ve(e) {
 	let t = {};
-	for (let n of e) C(n) && (t[n.name] = Array.isArray(n.default) ? [...n.default] : n.default);
+	for (let n of e) T(n) && (t[n.name] = Array.isArray(n.default) ? [...n.default] : n.default);
 	return t;
 }
-function w(e) {
+function E(e) {
 	return Number.isFinite(e) ? Number.isInteger(e) ? String(e) : e.toFixed(10).replace(/0+$/, "").replace(/\.$/, "") : "0";
 }
-function ze(e) {
+function He(e) {
 	return e !== "" && !/[\s",]/.test(e) ? e : `"${e.replace(/\\/g, "\\\\").replace(/"/g, "\\\"")}"`;
 }
-function Be(e) {
+function Ue(e) {
 	return `"${e.replace(/\\/g, "\\\\").replace(/"/g, "\\\"")}"`;
 }
-function Ve(e) {
-	return e.map((e) => /[\s"]/.test(e) || e === "" ? ze(e) : e).join(" ");
+function We(e) {
+	return e.map((e) => /[\s"]/.test(e) || e === "" ? He(e) : e).join(" ");
 }
-function He(e, t, n) {
+function D(e, t, n) {
 	return Math.min(n, Math.max(t, e));
 }
-function Ue(e, t) {
+function Ge(e, t) {
 	if (e.kind === "fixed") return [e.value];
-	if (!C(e)) return [];
+	if (!T(e)) return [];
 	let n = t[e.name] ?? e.default;
 	switch (e.kind) {
-		case "float": return [w(He(Number(n), e.min, e.max))];
-		case "int": return [w(Math.round(He(Number(n), e.min, e.max)))];
+		case "float": return [E(D(Number(n), e.min, e.max))];
+		case "int": return [E(Math.round(D(Number(n), e.min, e.max)))];
 		case "bool": return [n === !0 ? "1" : "0"];
-		case "choice": return [w(He(Math.round(Number(n)), 0, e.choices.length - 1))];
+		case "choice": return [E(D(Math.round(Number(n)), 0, e.choices.length - 1))];
 		case "color":
-		case "point": return (Array.isArray(n) ? n : e.default).map(w);
-		case "text": return [Be(String(n))];
+		case "point": return (Array.isArray(n) ? n : e.default).map(E);
+		case "text": return [Ue(String(n))];
 	}
 }
-function We(e, t) {
-	return e.filter((e) => "pos" in e).sort((e, t) => e.pos - t.pos).flatMap((e) => Ue(e, t)).join(",");
-}
-var T = (e) => e.toLowerCase().replace(/[^a-z0-9]/g, ""), Ge = (e) => e.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
 function Ke(e, t) {
-	let n = T(t), r = e.filter((e) => T(e.name) === n);
-	return r.length > 0 ? r : e.filter((e) => T(e.name).startsWith(n) || Ge(e.name).some((e) => e.startsWith(n)));
+	return e.filter((e) => "pos" in e).sort((e, t) => e.pos - t.pos).flatMap((e) => Ge(e, t));
 }
 function qe(e, t) {
+	return Ke(e, t).join(",");
+}
+var O = (e) => e.toLowerCase().replace(/[^a-z0-9]/g, ""), Je = (e) => e.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+function Ye(e, t) {
+	let n = O(t), r = e.filter((e) => O(e.name) === n);
+	return r.length > 0 ? r : e.filter((e) => O(e.name).startsWith(n) || Je(e.name).some((e) => e.startsWith(n)));
+}
+function Xe(e, t) {
 	let n = Number(t);
 	if (t.trim() === "" || !Number.isFinite(n)) throw Error(`${e.name} takes a number, not "${t}".`);
 	return n;
 }
-function Je(e, t, n) {
+function Ze(e, t, n) {
 	let r = /^#([0-9a-f]{6}|[0-9a-f]{8})$/i.exec(t);
 	if (r) return r[1].match(/../g).map((e) => parseInt(e, 16));
 	let i = t.split(",").map((e) => Number(e));
@@ -714,60 +759,60 @@ function Je(e, t, n) {
 	}
 	return i;
 }
-var Ye = /* @__PURE__ */ new Set([
+var Qe = /* @__PURE__ */ new Set([
 	"1",
 	"on",
 	"yes",
 	"true"
-]), Xe = /* @__PURE__ */ new Set([
+]), $e = /* @__PURE__ */ new Set([
 	"0",
 	"off",
 	"no",
 	"false"
 ]);
-function Ze(e, t) {
+function et(e, t) {
 	switch (e.kind) {
 		case "float":
-		case "int": return qe(e, t);
+		case "int": return Xe(e, t);
 		case "bool": {
 			let n = t.toLowerCase();
-			if (Ye.has(n)) return !0;
-			if (Xe.has(n)) return !1;
+			if (Qe.has(n)) return !0;
+			if ($e.has(n)) return !1;
 			throw Error(`${e.name} takes on or off, not "${t}".`);
 		}
 		case "choice": {
-			let n = e.choices.findIndex((e) => T(e) === T(t));
+			let n = e.choices.findIndex((e) => O(e) === O(t));
 			if (n >= 0) return n;
 			let r = Number(t);
 			if (Number.isInteger(r) && r >= 0 && r < e.choices.length) return r;
 			throw Error(`${e.name} takes one of ${e.choices.join(", ")}.`);
 		}
-		case "color": return Je(e, t, null);
+		case "color": return Ze(e, t, null);
 		case "point": {
-			let [n, r] = Je(e, t, 2);
+			let [n, r] = Ze(e, t, 2);
 			return [n, r];
 		}
 		case "text": return t;
 	}
 }
-function Qe(e, t) {
-	let n = e.filter(C), r = Re(e);
+function tt(e, t) {
+	let n = e.filter(T), r = Ve(e);
 	for (let e of t) {
 		let t = e.indexOf("=");
 		if (t <= 0) throw Error(`"${e}" isn't a value: write Name=value.`);
-		let i = e.slice(0, t), a = Ke(n, i);
+		let i = e.slice(0, t), a = Ye(n, i);
 		if (a.length === 0) {
 			let e = n.map((e) => e.name).join(", ");
 			throw Error(`No parameter "${i}".${e ? ` It has: ${e}.` : " It has none."}`);
 		}
 		if (a.length > 1) throw Error(`"${i}" could be ${a.map((e) => e.name).join(" or ")}.`);
-		r[a[0].name] = Ze(a[0], e.slice(t + 1));
+		r[a[0].name] = et(a[0], e.slice(t + 1));
 	}
 	return r;
 }
 //#endregion
 //#region src/gmic/words.ts
-var $e = [
+var nt = [
 	{
 		name: "filters",
 		summary: "List G'MIC's filters, or those matching a search"
@@ -800,7 +845,7 @@ var $e = [
 		name: "update",
 		summary: "Download G'MIC's latest filter definitions"
 	}
-], E = [
+], k = [
 	"gmic <G'MIC words…>",
 	"gmic filters [search]",
 	"gmic filter <name> [Name=value…]",
@@ -809,28 +854,28 @@ var $e = [
 	"gmic help [command]",
 	"gmic status",
 	"gmic update"
-], et = (e) => e.indexOf("=") > 0;
-function tt(e) {
-	let t = e.findIndex(et);
+], rt = (e) => e.indexOf("=") > 0;
+function it(e) {
+	let t = e.findIndex(rt);
 	return {
 		name: (t < 0 ? e : e.slice(0, t)).join(" ").trim(),
 		assignments: t < 0 ? [] : e.slice(t)
 	};
 }
-function nt(e) {
+function at(e) {
 	if (e.length === 0) return { kind: "usage" };
 	let [t, ...n] = e;
 	switch (t) {
 		case "run": return n.length === 0 ? { kind: "usage" } : {
 			kind: "pipeline",
-			line: Ve(n)
+			line: We(n)
 		};
 		case "filters": return {
 			kind: "filters",
 			search: n.join(" ")
 		};
 		case "filter": {
-			let { name: e, assignments: t } = tt(n);
+			let { name: e, assignments: t } = it(n);
 			if (!e) throw Error("Name a filter: gmic filter <name> [Name=value…]. gmic filters lists them.");
 			return {
 				kind: "filter",
@@ -848,7 +893,7 @@ function nt(e) {
 					assignments: n.slice(2)
 				};
 			}
-			let { name: e, assignments: t } = tt(n);
+			let { name: e, assignments: t } = it(n);
 			if (!e) throw Error("Name a script: gmic script <name>. gmic scripts lists them.");
 			return {
 				kind: "script",
@@ -866,38 +911,38 @@ function nt(e) {
 		case "update": return { kind: "update" };
 		default: return {
 			kind: "pipeline",
-			line: Ve(e)
+			line: We(e)
 		};
 	}
 }
 //#endregion
 //#region src/scripts.ts
-var rt = "scripts";
-function it(e) {
+var ot = "scripts";
+function st(e) {
 	if (typeof e != "object" || !e) return !1;
 	let t = e;
 	return typeof t.id == "string" && typeof t.name == "string" && typeof t.source == "string";
 }
-function at(e) {
-	let t = e.get(rt, []);
-	return Array.isArray(t) ? t.filter(it) : [];
+function ct(e) {
+	let t = e.get(ot, []);
+	return Array.isArray(t) ? t.filter(st) : [];
 }
-function ot(e, t) {
+function lt(e, t) {
 	let n = t.trim().replace(/\s+/g, " ").toLowerCase();
 	return e.find((e) => e.name.trim().replace(/\s+/g, " ").toLowerCase() === n) ?? null;
 }
-var st = "#@gui : Strength = float(2,0,10)\n# A G'MIC script. Each line is G'MIC words, run on the photo in turn;\n# #@gui lines above give it settings, read here as $1, $2 and on.\nblur $1\n", D = "gmic", ct = "installed", O = (e) => `${D}.f.${e}`, lt = (e) => typeof e == "object" && !!e && !Array.isArray(e);
-function ut(e) {
-	return !lt(e) || typeof e.id != "string" || !/^[A-Za-z0-9_-]+$/.test(e.id) || typeof e.name != "string" ? !1 : e.kind === "filter" ? typeof e.command == "string" : e.kind === "script" && typeof e.source == "string";
+var ut = "#@gui : Strength = float(2,0,10)\n# A G'MIC script. Each line is G'MIC words, run on the photo in turn;\n# #@gui lines above give it settings, read here as $1, $2 and on.\nblur $1\n", A = "gmic", dt = "installed", j = (e) => `${A}.f.${e}`, ft = (e) => typeof e == "object" && !!e && !Array.isArray(e);
+function pt(e) {
+	return !ft(e) || typeof e.id != "string" || !/^[A-Za-z0-9_-]+$/.test(e.id) || typeof e.name != "string" ? !1 : e.kind === "filter" ? typeof e.command == "string" : e.kind === "script" && typeof e.source == "string";
 }
-function k(e) {
-	let t = e.get(ct, []);
+function M(e) {
+	let t = e.get(dt, []);
 	if (!Array.isArray(t)) return [];
 	let n = /* @__PURE__ */ new Set();
-	return t.filter((e) => ut(e) && !n.has(e.id) && !!n.add(e.id));
+	return t.filter((e) => pt(e) && !n.has(e.id) && !!n.add(e.id));
 }
-function dt(e, t) {
-	e.set(ct, t.map((e) => e.kind === "filter" ? {
+function mt(e, t) {
+	e.set(dt, t.map((e) => e.kind === "filter" ? {
 		id: e.id,
 		kind: e.kind,
 		name: e.name,
@@ -909,16 +954,16 @@ function dt(e, t) {
 		source: e.source
 	}));
 }
-var ft = () => crypto.randomUUID().replace(/-/g, "").slice(0, 12);
-function pt(e, t, n = ft) {
-	return e.some((e) => e.kind === "filter" && e.command === t.command) ? [...e] : [...e, {
+var ht = () => crypto.randomUUID().replace(/-/g, "").slice(0, 12);
+function gt(e, t, n = ht) {
+	return e.some((e) => e.kind === "filter" && ae(e, t)) ? [...e] : [...e, {
 		id: n(),
 		kind: "filter",
 		name: t.name,
 		command: t.command
 	}];
 }
-function mt(e, t, n, r = ft) {
+function _t(e, t, n, r = ht) {
 	return [...e, {
 		id: r(),
 		kind: "script",
@@ -926,8 +971,8 @@ function mt(e, t, n, r = ft) {
 		source: n
 	}];
 }
-var ht = (e, t) => e.filter((e) => e.id !== t);
-function gt(e, t, n) {
+var vt = (e, t) => e.filter((e) => e.id !== t);
+function yt(e, t, n) {
 	let r = e.find((e) => e.id === t);
 	if (!r) return [...e];
 	let i = e.filter((e) => e.id !== t), a = Math.max(0, Math.min(i.length, n));
@@ -937,15 +982,15 @@ function gt(e, t, n) {
 		...i.slice(a)
 	];
 }
-function _t(e, t, n) {
+function bt(e, t, n) {
 	return e.map((e) => e.id === t && e.kind === "script" ? {
 		...e,
 		...n
 	} : e);
 }
-function A(e, t) {
-	let n = e?.[O(t)];
-	return !lt(n) || typeof n.on != "boolean" || !lt(n.values) ? null : n.data === void 0 ? {
+function N(e, t) {
+	let n = e?.[j(t)];
+	return !ft(n) || typeof n.on != "boolean" || !ft(n.values) ? null : n.data === void 0 ? {
 		on: n.on,
 		values: n.values
 	} : {
@@ -954,8 +999,8 @@ function A(e, t) {
 		data: n.data
 	};
 }
-var vt = (e, t) => ({ [O(e)]: t });
-function yt(e, t, n) {
+var P = (e, t) => ({ [j(e)]: t });
+function xt(e, t, n) {
 	let r = {
 		...e?.values ?? {},
 		[t]: n
@@ -969,17 +1014,17 @@ function yt(e, t, n) {
 		data: e.data
 	};
 }
-function bt(e, t) {
+function St(e, t) {
 	return {
 		on: !0,
 		values: e?.values ?? {},
 		data: t
 	};
 }
-function xt(e, t, n) {
+function Ct(e, t, n) {
 	let r = [];
 	for (let i of e) {
-		let e = A(t, i.id);
+		let e = N(t, i.id);
 		e?.on && !n?.(i.id) && r.push({
 			...i,
 			...e
@@ -987,7 +1032,7 @@ function xt(e, t, n) {
 	}
 	return r;
 }
-var St = (e) => e.filter((e) => e.on), Ct = [
+var F = (e) => e.filter((e) => e.on), wt = [
 	"_sl_curves : check \"isint($1,0,8)\"",
 	"  repeat 5 { _slc$>=0,0,100,100 }",
 	"  if narg($2)",
@@ -1011,7 +1056,7 @@ var St = (e) => e.filter((e) => e.on), Ct = [
 	"    _slback",
 	"  }",
 	"  um _slgo,_slback"
-].join("\n"), wt = [
+].join("\n"), Tt = [
 	"_sl_warp : check \"isint(${2=1},1)\"",
 	"  if narg($1)>=16",
 	"    foreach {",
@@ -1023,7 +1068,7 @@ var St = (e) => e.filter((e) => e.on), Ct = [
 	"      rm[1]",
 	"    }",
 	"  fi"
-].join("\n"), Tt = [
+].join("\n"), Et = [
 	"_sl_colorize : check \"isint($1,0,1)\"",
 	"  if narg($2)>=5",
 	"    foreach {",
@@ -1051,16 +1096,16 @@ var St = (e) => e.filter((e) => e.on), Ct = [
 	"      k[colors]",
 	"    }",
 	"  fi"
-].join("\n"), Et = (e) => typeof e == "object" && !!e && !Array.isArray(e), Dt = (e) => typeof e == "number" && Number.isFinite(e), j = (e, t, n) => Math.min(n, Math.max(t, e)), M = (e, t) => ({
+].join("\n"), Dt = (e) => typeof e == "object" && !!e && !Array.isArray(e), Ot = (e) => typeof e == "number" && Number.isFinite(e), I = (e, t, n) => Math.min(n, Math.max(t, e)), L = (e, t) => ({
 	kind: "script",
 	source: `${e}\nmain :\n  ${t}\n`,
 	args: ""
-}), N = (e) => `"\\"${e.map(w).join(",")}\\""`, Ot = [
+}), kt = (e) => `"\\"${e.map(E).join(",")}\\""`, At = [
 	0,
 	0,
 	100,
 	100
-], kt = .5, At = [
+], jt = .5, Mt = [
 	[
 		"Red",
 		"Green",
@@ -1108,18 +1153,18 @@ var St = (e) => e.filter((e) => e.on), Ct = [
 		"Red difference"
 	]
 ];
-function jt(e) {
-	if (!Array.isArray(e) || e.length < 4 || e.length % 2 != 0 || !e.every(Dt)) return !1;
+function Nt(e) {
+	if (!Array.isArray(e) || e.length < 4 || e.length % 2 != 0 || !e.every(Ot)) return !1;
 	for (let t = 2; t < e.length; t += 2) if (e[t] <= e[t - 2]) return !1;
 	return e[0] === 0 && e[e.length - 2] === 100;
 }
-function Mt(e) {
-	let t = Et(e) && Array.isArray(e.curves) ? e.curves : [];
-	return Array.from({ length: 5 }, (e, n) => jt(t[n]) ? [...t[n]] : [...Ot]);
+function Pt(e) {
+	let t = Dt(e) && Array.isArray(e.curves) ? e.curves : [];
+	return Array.from({ length: 5 }, (e, n) => Nt(t[n]) ? [...t[n]] : [...At]);
 }
-var Nt = (e) => e.filter((e, t) => t % 2 == 0), Pt = (e) => e.filter((e, t) => t % 2 == 1);
-function Ft(e, t) {
-	let n = Nt(e), r = Pt(e), i = n.length;
+var Ft = (e) => e.filter((e, t) => t % 2 == 0), It = (e) => e.filter((e, t) => t % 2 == 1);
+function Lt(e, t) {
+	let n = Ft(e), r = It(e), i = n.length;
 	if (t <= n[0]) return r[0];
 	if (t >= n[i - 1]) return r[i - 1];
 	let a = 0;
@@ -1129,35 +1174,35 @@ function Ft(e, t) {
 	let f = (e) => e === 0 ? (r[1] - r[0]) / (n[1] - n[0]) : e === i - 1 ? (r[e] - r[e - 1]) / (n[e] - n[e - 1]) : (r[e + 1] - r[e - 1]) / (n[e + 1] - n[e - 1]), p = f(a) * u, m = f(a + 1) * u, h = d * d, g = h * d;
 	return (2 * g - 3 * h + 1) * c + (g - 2 * h + d) * p + (-2 * g + 3 * h) * l + (g - h) * m;
 }
-function It(e, t, n) {
-	let r = Nt(e), i = j(t, 0, 100);
+function Rt(e, t, n) {
+	let r = Ft(e), i = I(t, 0, 100);
 	if (r.some((e) => Math.abs(e - i) < .5)) return {
 		curve: e,
 		index: -1
 	};
 	let a = r.findIndex((e) => e > i), o = [...e];
-	return o.splice(a * 2, 0, i, j(n, 0, 100)), {
+	return o.splice(a * 2, 0, i, I(n, 0, 100)), {
 		curve: o,
 		index: a
 	};
 }
-function Lt(e, t, n, r) {
-	let i = e.length / 2, a = [...e], o = t === 0 ? 0 : t === i - 1 ? 100 : e[(t - 1) * 2] + kt, s = t === 0 ? 0 : t === i - 1 ? 100 : e[(t + 1) * 2] - kt;
-	return a[t * 2] = j(n, o, s), a[t * 2 + 1] = j(r, 0, 100), a;
+function zt(e, t, n, r) {
+	let i = e.length / 2, a = [...e], o = t === 0 ? 0 : t === i - 1 ? 100 : e[(t - 1) * 2] + jt, s = t === 0 ? 0 : t === i - 1 ? 100 : e[(t + 1) * 2] - jt;
+	return a[t * 2] = I(n, o, s), a[t * 2 + 1] = I(r, 0, 100), a;
 }
-function Rt(e, t) {
+function Bt(e, t) {
 	if (t <= 0 || t >= e.length / 2 - 1) return e;
 	let n = [...e];
 	return n.splice(t * 2, 2), n;
 }
-var zt = "Color Space";
-function Bt(e, t) {
-	return M(Ct, `_sl_curves ${j(Math.round(Number(e["Color Space"] ?? 0)) || 0, 0, 8)},${N(Mt(t).flatMap((e, t) => t === 0 ? e : [-1, ...e]))}`);
+var Vt = "Color Space";
+function Ht(e, t) {
+	return L(wt, `_sl_curves ${I(Math.round(Number(e["Color Space"] ?? 0)) || 0, 0, 8)},${kt(Pt(t).flatMap((e, t) => t === 0 ? e : [-1, ...e]))}`);
 }
-function P(e, t) {
-	return (Et(e) && Array.isArray(e.points) ? e.points : []).filter((e) => Array.isArray(e) && e.length === t && e.every(Dt)).map((e) => [...e]);
+function R(e, t) {
+	return (Dt(e) && Array.isArray(e.points) ? e.points : []).filter((e) => Array.isArray(e) && e.length === t && e.every(Ot)).map((e) => [...e]);
 }
-var Vt = (e, t, n) => e ? e([t, n]) : [t, n], Ht = [
+var Ut = (e, t, n) => e ? e([t, n]) : [t, n], Wt = [
 	[
 		0,
 		0,
@@ -1183,13 +1228,14 @@ var Vt = (e, t, n) => e ? e([t, n]) : [t, n], Ht = [
 		100
 	]
 ];
-function Ut(e, t) {
-	return M(wt, `_sl_warp ${N([...Ht, ...P(e, 4)].flatMap(([e, n, r, i]) => [...Vt(t, e, n), ...Vt(t, r, i)]))}`);
+function Gt(e, t) {
+	return L(Tt, `_sl_warp ${kt([...Wt, ...R(e, 4)].flatMap(([e, n, r, i]) => [...Ut(t, e, n), ...Ut(t, r, i)]))}`);
 }
-var Wt = "Input Type";
-function Gt(e, t, n) {
-	return M(Tt, `_sl_colorize ${+(Number(e["Input Type"] ?? 0) === 1)},${N(P(t, 5).flatMap(([e, t, r, i, a]) => [
-		...Vt(n, e, t),
+var Kt = "Input Type";
+function qt(e, t, n) {
+	let r = +(Number(e["Input Type"] ?? 0) === 1), i = R(t, 5);
+	return L(Et, `_sl_colorize ${r},${kt((i.length === 1 ? [i[0], i[0]] : i).flatMap(([e, t, r, i, a]) => [
+		...Ut(n, e, t),
 		r,
 		i,
 		a
@@ -1197,25 +1243,26 @@ function Gt(e, t, n) {
 }
 //#endregion
 //#region src/interactive/CurvesEditor.tsx
-var Kt = 4, qt = {
+var Jt = 4, Yt = {
 	width: "100%",
 	aspectRatio: "1",
 	display: "block",
 	touchAction: "none",
+	userSelect: "none",
 	cursor: "crosshair",
 	borderRadius: 4
 };
-function Jt(e) {
+function Xt(e) {
 	let t = [];
-	for (let n = 0; n <= 100; n += .5) t.push(`${n === 0 ? "M" : "L"}${n},${100 - Math.min(100, Math.max(0, Ft(e, n)))}`);
+	for (let n = 0; n <= 100; n += .5) t.push(`${n === 0 ? "M" : "L"}${n},${100 - Math.min(100, Math.max(0, Lt(e, n)))}`);
 	return t.join(" ");
 }
-function Yt(n) {
-	let r = t.ui, i = e.useRef(null), [a, o] = e.useState(0), [s, c] = e.useState(null), l = e.useRef(!1), u = At[Math.min(8, Math.max(0, Math.round(Number(n.values["Color Space"] ?? 0)) || 0))], d = Math.min(a, u.length - 1), f = Mt(n.data), p = f[d], m = (e) => n.setData({ curves: f.map((t, n) => n === d ? e : t) }), h = (e) => {
+function Zt(n) {
+	let r = t.ui, i = e.useRef(null), [a, o] = e.useState(0), [s, c] = e.useState(null), l = e.useRef(!1), u = Mt[Math.min(8, Math.max(0, Math.round(Number(n.values["Color Space"] ?? 0)) || 0))], d = Math.min(a, u.length - 1), f = Pt(n.data), p = f[d], m = (e) => n.setData({ curves: f.map((t, n) => n === d ? e : t) }), h = (e) => {
 		let t = i.current.getBoundingClientRect();
 		return [(e.clientX - t.left) / t.width * 100, 100 - (e.clientY - t.top) / t.height * 100];
 	}, g = (e, t) => {
-		let n = -1, r = Kt;
+		let n = -1, r = Jt;
 		for (let i = 0; i < p.length / 2; i++) {
 			let a = Math.hypot(p[i * 2] - e, p[i * 2 + 1] - t);
 			a < r && ([n, r] = [i, a]);
@@ -1230,16 +1277,17 @@ function Yt(n) {
 			value: String(t),
 			label: e
 		}))
-	}), /* @__PURE__ */ e.createElement("svg", {
+	}), /* @__PURE__ */ e.createElement("div", { title: "Press to add a point, drag to move it, double-click to remove it." }, /* @__PURE__ */ e.createElement("svg", {
 		ref: i,
 		role: "img",
 		"aria-label": `${u[d]} curve`,
 		viewBox: "-2 -2 104 104",
-		style: qt,
+		style: Yt,
+		onMouseDown: (e) => e.preventDefault(),
 		onPointerDown: (e) => {
 			let [t, n] = h(e), r = g(t, n);
 			if (l.current = r < 0, r < 0) {
-				let e = It(p, t, n);
+				let e = Rt(p, t, n);
 				if (e.index < 0) return;
 				m(e.curve), r = e.index;
 			}
@@ -1248,14 +1296,14 @@ function Yt(n) {
 		onPointerMove: (e) => {
 			if (s === null) return;
 			let [t, n] = h(e);
-			l.current = !0, m(Lt(p, s, t, n));
+			l.current = !0, m(zt(p, s, t, n));
 		},
 		onPointerUp: () => {
 			s !== null && (c(null), l.current && n.commit(`${n.name}: ${u[d].toLowerCase()} curve`));
 		},
 		onDoubleClick: (e) => {
 			let [t, r] = h(e), i = g(t, r);
-			i <= 0 || (m(Rt(p, i)), n.commit(`${n.name}: ${u[d].toLowerCase()} curve`));
+			i <= 0 || (m(Bt(p, i)), n.commit(`${n.name}: ${u[d].toLowerCase()} curve`));
 		}
 	}, /* @__PURE__ */ e.createElement("rect", {
 		x: 0,
@@ -1293,7 +1341,7 @@ function Yt(n) {
 		strokeWidth: .3,
 		strokeDasharray: "1.5 1.5"
 	}), /* @__PURE__ */ e.createElement("path", {
-		d: Jt(p),
+		d: Xt(p),
 		fill: "none",
 		stroke: "currentColor",
 		strokeWidth: .8
@@ -1303,33 +1351,29 @@ function Yt(n) {
 		cy: 100 - p[n * 2 + 1],
 		r: s === n ? 2.2 : 1.8,
 		fill: "currentColor"
-	}))), /* @__PURE__ */ e.createElement(r.Row, {
+	})))), /* @__PURE__ */ e.createElement(r.Row, {
 		gap: 6,
-		justify: "space-between"
-	}, /* @__PURE__ */ e.createElement("p", { style: {
-		margin: 0,
-		fontSize: 11,
-		opacity: .7
-	} }, "Press to add a point, drag to move it, double-click to remove it."), /* @__PURE__ */ e.createElement(r.Button, {
+		justify: "flex-end"
+	}, /* @__PURE__ */ e.createElement(r.Button, {
 		size: "sm",
 		variant: "ghost",
 		onClick: () => {
-			m([...Ot]), n.commit(`${n.name}: ${u[d].toLowerCase()} curve reset`);
+			m([...At]), n.commit(`${n.name}: ${u[d].toLowerCase()} curve reset`);
 		}
 	}, "Reset curve")));
 }
 //#endregion
 //#region src/state.ts
-var Xt = "gmic.store", Zt = null, Qt = null;
-function $t(e) {
-	Zt = null, Qt = e;
+var Qt = "gmic.store", $t = null, en = null;
+function tn(e) {
+	$t = null, en = e;
 }
-function en() {
-	let { catalogue: e, loading: t, problem: n } = F().getState();
-	Qt && !e && !t && !n && I(Qt);
+function nn() {
+	let { catalogue: e, loading: t, problem: n } = z().getState();
+	en && !e && !t && !n && B(en);
 }
-function F() {
-	return Zt ??= t.stores.create()(() => ({
+function z() {
+	return $t ??= t.stores.create()(() => ({
 		status: {
 			busy: !1,
 			error: null
@@ -1346,11 +1390,11 @@ function F() {
 			120,
 			60
 		]
-	})), Zt;
+	})), $t;
 }
-var tn = (e) => e instanceof Error ? e.message : String(e);
-async function I(e, t = !1) {
-	let n = F();
+var rn = (e) => e instanceof Error ? e.message : String(e);
+async function B(e, t = !1) {
+	let n = z();
 	n.setState({
 		loading: !0,
 		problem: null
@@ -1366,33 +1410,33 @@ async function I(e, t = !1) {
 			catalogue: null,
 			loading: !1,
 			problem: {
-				needsUpdate: e instanceof Oe,
-				text: tn(e)
+				needsUpdate: e instanceof je,
+				text: rn(e)
 			}
 		}), null;
 	}
 }
-function L(e) {
-	return F()(e);
+function V(e) {
+	return z()(e);
 }
-function R() {
-	let [n, r] = e.useState(() => k(t.settings));
+function H() {
+	let [n, r] = e.useState(() => M(t.settings));
 	return e.useEffect(() => t.settings.onChange((e) => {
-		e === "installed" && r(k(t.settings));
+		e === "installed" && r(M(t.settings));
 	}), []), n;
 }
-function z(e) {
-	dt(t.settings, e);
+function U(e) {
+	mt(t.settings, e);
 }
-function nn(e, n = null) {
-	F().setState({
+function an(e, n = null) {
+	z().setState({
 		storeTab: e,
 		storeScript: n
-	}), t.windows.open(Xt);
+	}), t.windows.open(Qt);
 }
 //#endregion
 //#region src/interactive/handles.ts
-function rn(e) {
+function on(e) {
 	return {
 		position: "absolute",
 		width: e,
@@ -1407,55 +1451,83 @@ function rn(e) {
 		cursor: t.cursors.resolve("crop-move")
 	};
 }
-function an(e, n, r, i) {
+function sn(e, n, r, i) {
 	let a = t.develop.framePoint(e, n.clientX, n.clientY), o = (e) => Math.min(i[1], Math.max(i[0], e));
 	return [o((a.x - r.x) / r.w * 100), o((a.y - r.y) / r.h * 100)];
 }
 //#endregion
+//#region src/colour.ts
+var cn = { paramBag: {} };
+function ln(e) {
+	let [t, n, r] = [
+		0,
+		1,
+		2
+	].map((t) => Math.max(0, Math.min(255, e[t] ?? 0)) / 255), i = Math.max(t, n, r), a = Math.min(t, n, r), o = (i + a) / 2, s = i - a;
+	if (s === 0) return {
+		hue: 0,
+		saturation: 0,
+		lightness: o * 100
+	};
+	let c = s / (1 - Math.abs(2 * o - 1));
+	return {
+		hue: (i === t ? ((n - r) / s + 6) % 6 : i === n ? (r - t) / s + 2 : (t - n) / s + 4) * 60,
+		saturation: c * 100,
+		lightness: o * 100
+	};
+}
+function un(e) {
+	let t = Math.max(0, Math.min(100, e.saturation)) / 100, n = Math.max(0, Math.min(100, e.lightness)) / 100, r = t * Math.min(n, 1 - n), i = (t) => {
+		let i = (t + (e.hue % 360 + 360) % 360 / 30) % 12;
+		return Math.round(255 * (n - r * Math.max(-1, Math.min(i - 3, 9 - i, 1))));
+	};
+	return [
+		i(0),
+		i(8),
+		i(4)
+	];
+}
+var dn = (e, t) => [
+	0,
+	1,
+	2
+].every((n) => e[n] === t[n]);
+function fn(t) {
+	let [n, r] = e.useState(() => ln(t)), i = dn(un(n), t) ? n : ln(t);
+	return [i, (e) => {
+		let t = {
+			hue: e.hue,
+			saturation: e.saturation ?? i.saturation,
+			lightness: e.lightness ?? i.lightness
+		};
+		return r(t), un(t);
+	}];
+}
+//#endregion
 //#region src/interactive/PointsEditor.tsx
-var on = {
+var pn = {
 	warp: 4,
 	colour: 5
-}, sn = {
-	margin: 0,
-	fontSize: 11,
-	opacity: .7
-}, cn = [0, 100], B = (e) => `#${e.map((e) => Math.round(Math.min(255, Math.max(0, e))).toString(16).padStart(2, "0")).join("")}`, ln = (e) => {
-	let t = /^#?([0-9a-f]{6})$/i.exec(e.trim());
-	return t ? t[1].match(/../g).map((e) => parseInt(e, 16)) : null;
-};
-function un(t) {
-	return [L((e) => e.placing === t), e.useCallback((e) => F().setState(e ? {
+}, mn = [0, 100], hn = (e) => `#${e.map((e) => Math.round(Math.min(255, Math.max(0, e))).toString(16).padStart(2, "0")).join("")}`;
+function gn(t) {
+	return [V((e) => e.placing === t), e.useCallback((e) => z().setState(e ? {
 		placing: t,
 		focus: t
 	} : { placing: null }), [t])];
 }
-function dn(n) {
-	let r = t.ui, [i, a] = e.useState(B(n.value));
-	return e.useEffect(() => a(B(n.value)), [n.value]), /* @__PURE__ */ e.createElement(r.Row, { gap: 6 }, /* @__PURE__ */ e.createElement("span", {
-		"aria-hidden": !0,
-		style: {
-			width: 16,
-			height: 16,
-			borderRadius: 3,
-			background: B(n.value),
-			flex: "none",
-			boxShadow: "0 0 0 1px rgba(127,127,127,0.5)"
-		}
-	}), /* @__PURE__ */ e.createElement(r.TextInput, {
-		"aria-label": n.label,
-		value: i,
-		onBlur: n.onCommit,
-		onChange: (e) => {
-			a(e);
-			let t = ln(e);
-			t && n.onChange(t);
-		}
-	}));
+function _n(n) {
+	let [r, i] = fn(n.value);
+	return /* @__PURE__ */ e.createElement(t.ui.ColourField, {
+		label: n.label,
+		...r,
+		pick: cn,
+		onChange: (e) => n.onChange(i(e)),
+		onCommit: n.onCommit
+	});
 }
-function fn(n) {
+function vn(n) {
 	return function(r) {
-		let i = t.ui, [a, o] = un(r.id), s = L((e) => e.brush), c = P(r.data, on[n]), l = (e) => r.setData({ points: e }), u = n === "warp" ? "keypoints" : "colours";
+		let i = t.ui, [a, o] = gn(r.id), s = V((e) => e.brush), c = R(r.data, pn[n]), l = (e) => r.setData({ points: e }), u = n === "warp" ? "keypoints" : "colours";
 		return /* @__PURE__ */ e.createElement(i.Stack, { gap: 6 }, /* @__PURE__ */ e.createElement(i.Row, {
 			gap: 6,
 			wrap: !0
@@ -1463,6 +1535,7 @@ function fn(n) {
 			size: "sm",
 			active: a,
 			"aria-pressed": a,
+			title: a ? "Esc when done." : n === "warp" ? "Press on what to move and drag it where it goes. Drag a keypoint to change it; double-click it to remove it." : "Press on the photo to place the colour below there; drag a point to move it, double-click it to remove it.",
 			onClick: () => o(!a)
 		}, a ? "Done" : n === "warp" ? "Add keypoints on the photo" : "Place colours on the photo"), c.length > 0 && /* @__PURE__ */ e.createElement(i.Button, {
 			size: "sm",
@@ -1470,15 +1543,17 @@ function fn(n) {
 			onClick: () => {
 				l([]), r.commit(`${r.name}: ${u} cleared`);
 			}
-		}, "Clear")), /* @__PURE__ */ e.createElement("p", { style: sn }, n === "warp" ? "Press on what to move and drag it where it goes. Drag a keypoint to change it; double-click it to remove it." : "Press on the photo to place the colour below there; drag a point to move it, double-click it to remove it.", a && " Esc when done."), n === "colour" && /* @__PURE__ */ e.createElement(i.Field, { label: "Colour to place" }, /* @__PURE__ */ e.createElement(dn, {
+		}, "Clear")), n === "colour" && /* @__PURE__ */ e.createElement(_n, {
 			label: "Colour to place",
 			value: s,
-			onChange: (e) => F().setState({ brush: e }),
-			onCommit: () => {}
-		})), n === "colour" && c.map((t, n) => /* @__PURE__ */ e.createElement(i.Row, {
+			onChange: (e) => z().setState({ brush: e })
+		}), n === "colour" && c.map((t, n) => /* @__PURE__ */ e.createElement(i.Row, {
 			key: n,
 			gap: 6
-		}, /* @__PURE__ */ e.createElement(dn, {
+		}, /* @__PURE__ */ e.createElement("div", { style: {
+			flex: 1,
+			minWidth: 0
+		} }, /* @__PURE__ */ e.createElement(_n, {
 			label: `Colour ${n + 1}`,
 			value: t.slice(2),
 			onChange: (e) => l(c.map((t, r) => r === n ? [
@@ -1487,19 +1562,19 @@ function fn(n) {
 				...e
 			] : t)),
 			onCommit: () => r.commit(`${r.name}: colour`)
-		}), /* @__PURE__ */ e.createElement(i.Button, {
+		})), /* @__PURE__ */ e.createElement(i.Button, {
 			size: "sm",
 			variant: "ghost",
 			"aria-label": `Remove colour ${n + 1}`,
 			onClick: () => {
 				l(c.filter((e, t) => t !== n)), r.commit(`${r.name}: colour removed`);
 			}
-		}, "×"))), n === "warp" && /* @__PURE__ */ e.createElement("p", { style: sn }, c.length === 1 ? "1 keypoint" : `${c.length} keypoints`));
+		}, "×"))), n === "warp" && /* @__PURE__ */ e.createElement(i.Text, { tone: "muted" }, c.length === 1 ? "1 keypoint" : `${c.length} keypoints`));
 	};
 }
-function pn(n) {
+function yn(n) {
 	return function(r) {
-		let i = e.useRef(null), a = L((e) => e.placing === r.id), o = L((e) => e.brush), [s, c] = e.useState(null), l = e.useRef(!1), u = P(r.data, on[n]), { image: d } = r, f = (e) => r.setData({ points: e }), p = n === "warp" ? "keypoint" : "colour", m = (e) => an(i.current, e, d, cn), h = (e, t) => ({
+		let i = e.useRef(null), a = V((e) => e.placing === r.id), o = V((e) => e.brush), [s, c] = e.useState(null), l = e.useRef(!1), u = R(r.data, pn[n]), { image: d } = r, f = (e) => r.setData({ points: e }), p = n === "warp" ? "keypoint" : "colour", m = (e) => sn(i.current, e, d, mn), h = (e, t) => ({
 			left: d.x + e / 100 * d.w,
 			top: d.y + t / 100 * d.h
 		}), g = (e, t) => f(u.map((n, r) => r === e ? [...t, ...n.slice(2)] : n)), _ = {
@@ -1559,10 +1634,11 @@ function pn(n) {
 			role: "slider",
 			"aria-label": `${r.name}: ${p} ${i + 1}`,
 			"aria-valuetext": `${Math.round(t[0])} %, ${Math.round(t[1])} %`,
+			title: "Drag to move; double-click to remove",
 			style: {
-				...rn(12),
+				...on(12),
 				...h(t[0], t[1]),
-				background: n === "colour" ? B(t.slice(2)) : "rgba(255,255,255,0.15)"
+				background: n === "colour" ? hn(t.slice(2)) : "rgba(255,255,255,0.15)"
 			},
 			onPointerDown: (e) => {
 				e.stopPropagation(), e.currentTarget.setPointerCapture?.(e.pointerId), l.current = !1, c(i);
@@ -1576,123 +1652,145 @@ function pn(n) {
 }
 //#endregion
 //#region src/interactive/index.ts
-var mn = [
+var bn = [
 	{
 		command: "fx_curves_interactive",
-		settings: [zt],
-		job: (e, t, n) => Bt(t, n),
-		Panel: Yt
+		settings: [Vt],
+		job: (e, t, n) => Ht(t, n),
+		Panel: Zt
 	},
 	{
 		command: "fx_warp_interactive",
 		settings: [],
-		job: (e, t, n, r) => Ut(n, r),
-		Panel: fn("warp"),
-		Canvas: pn("warp")
+		job: (e, t, n, r) => Gt(n, r),
+		Panel: vn("warp"),
+		Canvas: yn("warp")
 	},
 	{
 		command: "fx_colorize_interactive",
-		settings: [Wt],
-		job: (e, t, n, r) => Gt(t, n, r),
-		Panel: fn("colour"),
-		Canvas: pn("colour")
+		settings: [Kt],
+		job: (e, t, n, r) => qt(t, n, r),
+		previewScale: "whole",
+		Panel: vn("colour"),
+		Canvas: yn("colour")
 	}
-], hn = new Map(mn.map((e) => [e.command, e]));
-function gn(e) {
-	return hn.get(e);
+], xn = new Map(bn.map((e) => [e.command, e]));
+function W(e) {
+	return xn.get(e);
 }
-function _n(e) {
-	return !e.interactive || hn.has(e.command);
+function Sn(e) {
+	return !e.interactive || xn.has(e.command);
 }
 //#endregion
 //#region src/jobs.ts
-function vn(e, t, n = e.command) {
-	let r = We(e.params, t);
-	return {
+function Cn(e, t, n = e.command) {
+	let r = Ke(e.params, t), i = r.length > 0 ? `${n} ${r.join(",")}` : n, a = e.settingsFile;
+	return a ? {
 		kind: "line",
-		line: r ? `${n} ${r}` : n
+		line: `${wn(a, r.slice(0, -2))}\n${i}`
+	} : {
+		kind: "line",
+		line: i
 	};
 }
-function yn(e, t) {
+function wn(e, t) {
+	return `m "${e.reader} : ${e.empty} sh. ${e.row},${e.row},0,0 f. ${t.join(",")} rm."`;
+}
+function Tn(e, t) {
 	return {
 		kind: "script",
 		source: e,
-		args: We(x(e), t)
+		args: qe(C(e), t)
 	};
 }
-function bn(e, t, n) {
+function En(e, t, n) {
 	let r = ie(e, t);
 	if (!r) throw Error(`No filter "${t}". gmic filters <words> searches them.`);
-	return vn(r, Qe(r.params, n));
+	return Cn(r, tt(r.params, n));
 }
-function xn(e, t, n, r) {
+function Dn(e, t, n, r) {
 	let i = n;
 	if (i === null) {
-		let n = ot(e, t ?? "");
+		let n = lt(e, t ?? "");
 		if (!n) throw Error(`No script "${t}". gmic scripts lists them.`);
 		i = n.source;
 	}
-	return yn(i, Qe(x(i), r));
+	return Tn(i, tt(C(i), r));
 }
-function Sn(e, t) {
-	return e.kind === "script" ? x(e.source) : t && ae(t, e.command)?.params || [];
+function On(e, t) {
+	return e.kind === "script" ? C(e.source) : t && y(t, e)?.params || [];
 }
-var Cn = (e, t) => Array.isArray(e) && e.every((e) => typeof e == "number" && Number.isFinite(e)) && (t === void 0 || e.length === t);
-function wn(e, t) {
+var kn = (e, t) => Array.isArray(e) && e.every((e) => typeof e == "number" && Number.isFinite(e)) && (t === void 0 || e.length === t);
+function An(e, t) {
 	switch (e.kind) {
 		case "float":
 		case "int":
 		case "choice": return typeof t == "number" && Number.isFinite(t);
 		case "bool": return typeof t == "boolean";
 		case "text": return typeof t == "string";
-		case "color": return Cn(t) && t.length >= 3;
-		case "point": return Cn(t, 2);
+		case "color": return kn(t) && t.length >= 3;
+		case "point": return kn(t, 2);
 	}
 }
-function V(e, t) {
-	let n = Re(e);
-	for (let r of e) C(r) && wn(r, t[r.name]) && (n[r.name] = t[r.name]);
+function G(e, t) {
+	let n = Ve(e);
+	for (let r of e) T(r) && An(r, t[r.name]) && (n[r.name] = t[r.name]);
 	return n;
 }
-function Tn(e, t, n) {
+function jn(e, t, n) {
 	if (!n) return t;
 	let r = { ...t };
-	for (let t of e) t.kind === "point" && Cn(r[t.name], 2) && (r[t.name] = n(r[t.name]));
+	for (let t of e) t.kind === "point" && kn(r[t.name], 2) && (r[t.name] = n(r[t.name]));
 	return r;
 }
-function En(e, t, n) {
-	return St(e).map((e) => {
+function Mn(e, t, n) {
+	return F(e).map((e) => {
 		if (e.kind === "script") {
-			let t = x(e.source);
+			let t = C(e.source);
 			return {
 				kind: "script",
 				source: e.source,
-				args: We(t, Tn(t, V(t, e.values), n))
+				args: qe(t, jn(t, G(t, e.values), n)),
+				name: e.name,
+				own: !0
 			};
 		}
 		if (!t) throw Error("G'MIC's filter list isn't loaded.");
-		let r = ae(t, e.command);
+		let r = y(t, e);
 		if (!r) throw Error(`This G'MIC has no "${e.name}" filter. Update G'MIC's filters in Preferences.`);
-		let i = V(r.params, e.values);
+		let i = G(r.params, e.values);
 		if (r.interactive) {
-			let t = gn(r.command);
+			let t = W(r.command);
 			if (!t) throw Error(`"${r.name}" only works in G'MIC's own window, which Safelight doesn't open.`);
-			return t.job(r, i, e.data, n);
+			return {
+				...t.job(r, i, e.data, n),
+				name: e.name
+			};
 		}
-		return vn(r, Tn(r.params, i, n));
+		return {
+			...Cn(r, jn(r.params, i, n)),
+			name: e.name
+		};
 	});
+}
+function Nn(e, t) {
+	return t ? F(e).some((e) => {
+		if (e.kind !== "filter") return !1;
+		let n = y(t, e);
+		return n?.interactive === !0 && W(n.command)?.previewScale === "whole";
+	}) : !1;
 }
 //#endregion
 //#region src/command.ts
-var Dn = "gmic", On = (e) => e instanceof Error ? e.message : String(e), kn = (e) => e instanceof DOMException && e.name === "AbortError";
-async function An(e, t, n) {
+var Pn = "gmic", Fn = (e) => e instanceof Error ? e.message : String(e), In = (e) => e instanceof DOMException && e.name === "AbortError";
+async function Ln(e, t, n) {
 	let { photos: r } = t;
 	if (r.length === 0) throw Error(t.caller === "cli" ? "No photo to run on: open one, or name photos after --." : "No photo to run on: open one in Develop, or select some in the Library.");
 	for (let n of r) {
 		let r = await t.canSaveBeside(n);
 		if (r) throw Error(`${e.displayName(n)}: ${r}`);
 	}
-	if (!await e.engine.program()) throw new De();
+	if (!await e.engine.program()) throw new Ae();
 	let i = [], a = [];
 	for (let [o, s] of r.entries()) {
 		t.signal.throwIfAborted();
@@ -1701,14 +1799,14 @@ async function An(e, t, n) {
 			let r = await e.render(s, t.signal);
 			u.update(`${c}${l}: running G'MIC`);
 			let a = await e.engine.run(r, n, { signal: t.signal }), o = [];
-			for (let e of a) o.push(await t.saveBeside(s, new Blob([new Uint8Array(e)], { type: "image/png" }), Dn, "png"));
+			for (let e of a) o.push(await t.saveBeside(s, new Blob([new Uint8Array(e)], { type: "image/png" }), Pn, "png"));
 			i.push(...o), u.done(`${c} → ${o.join(", ")}`);
 		} catch (e) {
-			if (u.done(), kn(e) || t.signal.aborted) throw e;
+			if (u.done(), In(e) || t.signal.aborted) throw e;
 			a.push({
 				photo: c,
-				error: On(e)
-			}), t.warn(`${c}: ${On(e)}`);
+				error: Fn(e)
+			}), t.warn(`${c}: ${Fn(e)}`);
 		}
 	}
 	if (t.result({
@@ -1716,27 +1814,27 @@ async function An(e, t, n) {
 		failed: a
 	}), a.length === r.length) throw Error(a.length === 1 ? a[0].error : `G'MIC failed on every photo. The first: ${a[0].error}`);
 }
-function jn(e) {
+function Rn(e) {
 	return {
 		name: "gmic",
 		summary: "Run G'MIC filters and scripts on photos, each result saved beside its photo",
-		usage: [...E],
+		usage: [...k],
 		examples: [
 			"gmic blur 3 sharpen 50",
 			"gmic filters sharpen",
 			"gmic filter \"Sharpen [Unsharp Mask]\" radius=2",
 			"gmic script Soft Glow strength=0.4"
 		],
-		subcommands: $e.map((e) => ({ ...e })),
+		subcommands: nt.map((e) => ({ ...e })),
 		async run(t) {
-			let n = nt(t.words);
+			let n = at(t.words);
 			switch (n.kind) {
 				case "usage":
-					for (let e of E) t.print(e);
+					for (let e of k) t.print(e);
 					return;
 				case "status": {
 					let n = await e.engine.program();
-					if (!n) throw new De();
+					if (!n) throw new Ae();
 					t.print(`G'MIC ${await e.engine.version()}: ${n.path}`);
 					return;
 				}
@@ -1752,7 +1850,7 @@ function jn(e) {
 				}
 				case "help":
 					if (!n.topic) {
-						for (let e of E) t.print(e);
+						for (let e of k) t.print(e);
 						return;
 					}
 					t.print(await e.engine.help(n.topic));
@@ -1772,26 +1870,26 @@ function jn(e) {
 					let n = e.scripts();
 					n.length === 0 && t.info("No scripts yet. Write one in the G'MIC store's Scripts tab.");
 					for (let e of n) {
-						let n = x(e.source).filter(C).map((e) => e.name);
+						let n = C(e.source).filter(T).map((e) => e.name);
 						t.print(n.length > 0 ? `${e.name}   ${n.join(", ")}` : e.name);
 					}
 					t.result(n.map((e) => ({ name: e.name })));
 					return;
 				}
-				case "pipeline": return An(e, t, {
+				case "pipeline": return Ln(e, t, {
 					kind: "line",
 					line: n.line
 				});
-				case "filter": return An(e, t, bn(await e.engine.catalogue({ signal: t.signal }), n.name, n.assignments));
-				case "script": return An(e, t, xn(e.scripts(), n.name, n.source, n.assignments));
+				case "filter": return Ln(e, t, En(await e.engine.catalogue({ signal: t.signal }), n.name, n.assignments));
+				case "script": return Ln(e, t, Dn(e.scripts(), n.name, n.source, n.assignments));
 			}
 		}
 	};
 }
-var H = (e) => `${D}.${e}`, Mn = "\nif (mode > 0) {\n  vec2 t = (viewUv - area.xy) / area.zw;\n  bool ready = texture(gmicOut, vec2(0.5)).a > 1.5 && (mode == 1 || texture(gmicIn, vec2(0.5)).a > 1.5);\n  if (ready && t.x >= 0.0 && t.y >= 0.0 && t.x <= 1.0 && t.y <= 1.0) {\n    vec2 r = (t - place.xy) / place.zw;\n    bool inside = r.x >= 0.0 && r.y >= 0.0 && r.x <= 1.0 && r.y <= 1.0;\n    vec3 shown = inside ? texture(gmicOut, r).rgb : vec3(0.0);\n    c = mode == 2 ? c + (shown - texture(gmicIn, t).rgb) : shown;\n  }\n}";
-function Nn() {
+var K = (e) => `${A}.${e}`, zn = "\nif (mode > 0) {\n  vec2 t = (viewUv - area.xy) / area.zw;\n  bool ready = texture(gmicOut, vec2(0.5)).a > 1.5 && (mode == 1 || texture(gmicIn, vec2(0.5)).a > 1.5);\n  if (ready && t.x >= 0.0 && t.y >= 0.0 && t.x <= 1.0 && t.y <= 1.0) {\n    vec2 r = (t - place.xy) / place.zw;\n    bool inside = r.x >= 0.0 && r.y >= 0.0 && r.x <= 1.0 && r.y <= 1.0;\n    vec3 shown = inside ? texture(gmicOut, r).rgb : vec3(0.0);\n    c = mode == 2 ? c + (shown - texture(gmicIn, t).rgb) : shown;\n  }\n}";
+function Bn() {
 	return {
-		id: D,
+		id: A,
 		name: "G'MIC",
 		phase: "output-encode",
 		priority: 1e5,
@@ -1837,10 +1935,10 @@ function Nn() {
 			format: "rgba16f"
 		}],
 		dormantWhen: { mode: 0 },
-		glsl: Mn
+		glsl: zn
 	};
 }
-function Pn(e, t, n, r) {
+function Vn(e, t, n, r) {
 	for (let t = 3; t < e.length; t += 4) e[t] = 2;
 	return {
 		data: e,
@@ -1852,36 +1950,38 @@ function Pn(e, t, n, r) {
 }
 //#endregion
 //#region src/preview.ts
-var U = [
+var q = [
 	0,
 	0,
 	1,
 	1
-], Fn = 1048576, In = {
-	texture: 64 * Fn,
-	held: 256 * Fn
-}, Ln = (e, t) => e * t * 16;
-function Rn(e, t = In.texture) {
+], Hn = 1048576, Un = {
+	texture: 64 * Hn,
+	held: 256 * Hn
+}, Wn = (e, t) => e * t * 16;
+function Gn(e, t = Un.texture) {
 	let n = Math.max(e, 1 / e), r = Math.floor(Math.sqrt(t / 16 * n));
-	for (; r > 1 && Ln(r, Math.ceil(r / n)) > t;) r--;
+	for (; r > 1 && Wn(r, Math.ceil(r / n)) > t;) r--;
 	return r;
 }
-function W(e) {
+var Kn = ([e, t, n, r]) => e <= .001 && t <= .001 && e + n >= .999 && t + r >= .999, qn = (e) => e.whole === !0 && !Kn(e.area);
+function J(e) {
+	let t = qn(e) ? "whole" : e.area;
 	return JSON.stringify([
-		St(e.stack),
+		F(e.stack),
 		e.frame,
 		e.upstream,
-		e.area,
+		t,
 		e.maxEdge
 	]);
 }
-function zn(e) {
+function Jn(e) {
 	let [t, n, r, i] = e;
 	return ([e, a]) => [(e / 100 - t) / r * 100, (a / 100 - n) / i * 100];
 }
-function Bn(e, t, n) {
+function Yn(e, t, n) {
 	let r = t / n;
-	return Math.abs(r - e) < 1e-6 ? U : r > e ? [
+	return Math.abs(r - e) < 1e-6 ? q : r > e ? [
 		0,
 		(1 - e / r) / 2,
 		1,
@@ -1893,7 +1993,7 @@ function Bn(e, t, n) {
 		1
 	];
 }
-function Vn(e, t) {
+function Xn(e, t) {
 	let n = fe(e, 1 / 255), r = e.width === t.width && e.height === t.height;
 	for (let e = 0; e < n.length; e += 4) {
 		let i = Math.min(1, Math.max(0, n[e + 3]));
@@ -1906,7 +2006,7 @@ function Vn(e, t) {
 		height: e.height
 	};
 }
-var Hn = (e) => e instanceof Error ? e.message : String(e), Un = 4, Wn = class {
+var Zn = (e) => e instanceof Error ? e.message : String(e), Qn = 4, $n = class {
 	io;
 	limits;
 	request = null;
@@ -1918,11 +2018,12 @@ var Hn = (e) => e instanceof Error ? e.message : String(e), Un = 4, Wn = class {
 	generation = 0;
 	stopped = !1;
 	drawn = "";
-	constructor(e, t = In) {
+	failed = !1;
+	constructor(e, t = Un) {
 		this.io = e, this.limits = t;
 	}
 	view(e, t) {
-		let n = t?.area ?? U, r = t?.place ?? U, i = e === 0 ? null : t?.variant ?? null, a = e === 0 ? "" : JSON.stringify([
+		let n = t?.area ?? q, r = t?.place ?? q, i = e === 0 ? null : t?.variant ?? null, a = e === 0 ? "" : JSON.stringify([
 			e,
 			n,
 			r,
@@ -1939,7 +2040,13 @@ var Hn = (e) => e instanceof Error ? e.message : String(e), Un = 4, Wn = class {
 		this.kept = [];
 	}
 	show(e) {
-		this.kept = [...this.kept.filter((t) => t !== e), e], this.shown = e, this.view(1, e);
+		this.kept = [...this.kept.filter((t) => t !== e), e], this.shown = e, this.view(e.overlaid ? 2 : 1, e), this.failed && this.status({
+			busy: !1,
+			error: null
+		});
+	}
+	status(e) {
+		this.failed = e.error !== null, this.io.status(e);
 	}
 	makeRoom(e) {
 		let t = this.kept.reduce((e, t) => e + t.bytes, 0);
@@ -1949,12 +2056,12 @@ var Hn = (e) => e instanceof Error ? e.message : String(e), Un = 4, Wn = class {
 		}
 	}
 	keep(e) {
-		for (this.kept.push(e); this.kept.length > Un;) this.io.forget(this.kept.shift().variant);
+		for (this.kept.push(e); this.kept.length > Qn;) this.io.forget(this.kept.shift().variant);
 	}
 	update(e) {
 		if (this.stopped) return;
-		if (!e || St(e.stack).length === 0) {
-			this.request = null, this.clearTimer(), this.generation++, this.hide(), this.io.status({
+		if (!e || F(e.stack).length === 0) {
+			this.request = null, this.clearTimer(), this.generation++, this.hide(), this.status({
 				busy: !1,
 				error: null
 			});
@@ -1966,7 +2073,7 @@ var Hn = (e) => e instanceof Error ? e.message : String(e), Un = 4, Wn = class {
 			this.clearTimer(), t?.sameSize && this.view(2, t);
 			return;
 		}
-		let n = this.kept.find((t) => t.key === W(e));
+		let n = this.kept.find((t) => t.key === J(e));
 		n ? (this.clearTimer(), this.running || this.show(n)) : (t && t.upstream !== e.upstream && t.sameSize && this.view(2, t), this.schedule(this.io.delay));
 	}
 	dispose() {
@@ -1983,69 +2090,70 @@ var Hn = (e) => e instanceof Error ? e.message : String(e), Un = 4, Wn = class {
 	async start() {
 		let e = this.request;
 		if (this.running || !e || e.held) return;
-		let t = W(e), n = this.kept.find((e) => e.key === t);
+		let t = J(e), n = this.kept.find((e) => e.key === t);
 		if (n) return this.show(n);
 		this.running = !0;
 		let r = this.generation;
-		this.io.status({
+		this.status({
 			busy: !0,
 			error: null
 		});
 		try {
-			let n = await this.io.capture(e.maxEdge);
+			let n = qn(e), i = n ? await this.io.captureWhole() : await this.io.capture(e.maxEdge);
 			if (r !== this.generation) return;
-			if (!n) {
-				this.io.status({
+			if (!i) {
+				this.status({
 					busy: !1,
 					error: null
 				});
 				return;
 			}
-			let i = await this.io.run(de(n.rgba, n.width, n.height, 255), e.stack, zn(n.area));
+			let a = await this.io.run(de(i.rgba, i.width, i.height, 255), e.stack, Jn(i.area));
 			if (r !== this.generation) return;
-			let a = Ln(i.width, i.height), o = Ln(n.width, n.height), s = a + o;
-			if (Math.max(a, o) > this.limits.texture || s > this.limits.held) throw Error(`G'MIC's result, ${i.width} × ${i.height}, is too big to preview. Choose a smaller Preview size in Preferences ▸ G'MIC.`);
-			let c = i.width === n.width && i.height === n.height, l = c ? U : Bn(n.width / n.height, i.width, i.height), u = `r${++this.made}`, d = Vn(i, n);
-			this.makeRoom(s), this.io.upload(u, d, {
-				rgba: n.rgba,
-				width: n.width,
-				height: n.height
+			let o = Wn(a.width, a.height), s = Wn(i.width, i.height), c = o + s;
+			if (Math.max(o, s) > this.limits.texture || c > this.limits.held) throw Error(`G'MIC's result, ${a.width} × ${a.height}, is too big to preview. Choose a smaller Preview size in Preferences ▸ G'MIC.`);
+			let l = a.width === i.width && a.height === i.height, u = l ? q : Yn(i.width / i.height, a.width, a.height), d = `r${++this.made}`, f = Xn(a, i);
+			this.makeRoom(c), this.io.upload(d, f, {
+				rgba: i.rgba,
+				width: i.width,
+				height: i.height
 			});
-			let f = {
+			let p = {
 				key: t,
 				frame: e.frame,
 				upstream: e.upstream,
-				area: n.area,
-				place: l,
-				sameSize: c,
-				variant: u,
-				bytes: s
+				area: i.area,
+				place: u,
+				sameSize: l,
+				overlaid: n && l,
+				variant: d,
+				bytes: c
 			};
-			this.keep(f), this.shown = f;
-			let p = this.request, m = p !== null && (p.held || W(p) !== t && p.upstream !== e.upstream) && c;
-			this.view(m ? 2 : 1, f), this.io.status({
+			this.keep(p), this.shown = p;
+			let m = this.request, h = m !== null && (m.held || J(m) !== t && m.upstream !== e.upstream) && l;
+			this.view(h || p.overlaid ? 2 : 1, p), this.status({
 				busy: !1,
 				error: null
 			});
 		} catch (e) {
 			if (r !== this.generation) return;
-			this.hide(), this.io.status({
+			this.hide(), this.status({
 				busy: !1,
-				error: Hn(e)
+				error: Zn(e)
 			});
 		} finally {
 			this.running = !1;
 			let e = this.request;
-			e && !e.held && r === this.generation && W(e) !== t ? this.schedule(0) : e && !e.held && r !== this.generation && this.schedule(this.io.delay);
+			e && !e.held && r === this.generation && J(e) !== t ? this.schedule(0) : e && !e.held && r !== this.generation && this.schedule(this.io.delay);
 		}
 	}
-}, Gn = 65535;
-function Kn(e) {
+}, er = 65535;
+function tr(e) {
 	if (!e || e.stack.length === 0) return null;
 	let t = typeof e.currentIndex == "number" ? Math.trunc(e.currentIndex) : NaN, n = Number.isNaN(t) ? e.stack.length - 1 : Math.min(Math.max(t, 0), e.stack.length - 1);
 	return e.stack[n].paramBag ?? null;
 }
-function qn(e) {
+function nr(e) {
 	return {
 		id: "gmic.export",
 		label: "G'MIC",
@@ -2058,16 +2166,16 @@ function qn(e) {
 		}],
 		async processPixels(t, n, r) {
 			if (r.enabled === !1) return;
-			let i = xt(e.installed(), Kn(await e.editState(n.id)));
+			let i = Ct(e.installed(), tr(await e.editState(n.id)));
 			if (i.length === 0) return;
-			let a = En(i, i.some((e) => e.kind === "filter") ? await e.catalogue() : null), { width: o, height: s } = t, c = de(t.data, o, s, 255 / Gn), l = await e.runStack(c, a, { vars: Ce(o, s) }), u = new Float32Array(t.data.length);
-			for (let e = 0; e < u.length; e++) u[e] = t.data[e] / Gn;
-			let d = Vn(l, {
+			let a = Mn(i, i.some((e) => e.kind === "filter") ? await e.catalogue() : null), { width: o, height: s } = t, c = de(t.data, o, s, 255 / er), l = await e.runStack(c, a, { vars: Ee(o, s) }), u = new Float32Array(t.data.length);
+			for (let e = 0; e < u.length; e++) u[e] = t.data[e] / er;
+			let d = Xn(l, {
 				rgba: u,
 				width: o,
 				height: s
 			}), f = new Uint16Array(d.rgba.length);
-			for (let e = 0; e < f.length; e++) f[e] = Math.round(Math.min(1, Math.max(0, d.rgba[e])) * Gn);
+			for (let e = 0; e < f.length; e++) f[e] = Math.round(Math.min(1, Math.max(0, d.rgba[e])) * er);
 			return {
 				...t,
 				data: f,
@@ -2079,7 +2187,7 @@ function qn(e) {
 }
 //#endregion
 //#region src/render.ts
-var Jn = [
+var rr = [
 	{
 		value: "full",
 		label: "Full size"
@@ -2097,14 +2205,14 @@ var Jn = [
 		label: "1024 px"
 	}
 ];
-function Yn(e) {
+function ir(e) {
 	let t = e.get("size", null);
 	return typeof t == "number" && t > 0 ? t : null;
 }
-function Xn(e, t) {
+function ar(e, t) {
 	e.set("size", t === "full" ? null : Number(t));
 }
-async function Zn(e, t, n) {
+async function or(e, t, n) {
 	let [r] = await e.export.renderPhotos([t], {
 		format: "image/png",
 		pngBitDepth: n.bits,
@@ -2121,41 +2229,37 @@ async function Zn(e, t, n) {
 }
 //#endregion
 //#region src/download.ts
-var G = "https://gmic.eu/download.html", Qn = "brew install gmic";
-function $n(e, t) {
+var Y = "https://gmic.eu/download.html", sr = "brew install gmic";
+function cr(e, t) {
 	let n = e ?? "";
 	return n === "win32" || !n && /Windows/i.test(t) ? "windows" : n === "darwin" || !n && /Mac OS X|Macintosh/i.test(t) ? "mac" : "linux";
 }
-function er() {
-	return $n(window.safelightNative?.platform, navigator.userAgent);
+function lr() {
+	return cr(window.safelightNative?.platform, navigator.userAgent);
 }
-var tr = (e) => e.split(".").map(Number);
-function nr(e, t) {
-	let [n, r] = [tr(e), tr(t)];
+var ur = (e) => e.split(".").map(Number);
+function dr(e, t) {
+	let [n, r] = [ur(e), ur(t)];
 	for (let e = 0; e < Math.max(n.length, r.length); e++) if ((n[e] ?? 0) !== (r[e] ?? 0)) return (n[e] ?? 0) > (r[e] ?? 0);
 	return !1;
 }
-function rr(e) {
+function fr(e) {
 	let t = null;
-	for (let n of e.matchAll(/windows\/gmic_(\d+(?:\.\d+)+)_cli_win64\.zip/g)) (!t || nr(n[1], t)) && (t = n[1]);
+	for (let n of e.matchAll(/windows\/gmic_(\d+(?:\.\d+)+)_cli_win64\.zip/g)) (!t || dr(n[1], t)) && (t = n[1]);
 	return t ? `https://gmic.eu/get_file.php?file=windows/gmic_${t}_cli_win64.zip` : null;
 }
-async function ir(e) {
+async function pr(e) {
 	try {
-		let t = await e(G);
-		return t.ok ? rr(await t.text()) ?? "https://gmic.eu/download.html" : G;
+		let t = await e(Y);
+		return t.ok ? fr(await t.text()) ?? "https://gmic.eu/download.html" : Y;
 	} catch {
-		return G;
+		return Y;
 	}
 }
 //#endregion
 //#region src/Setup.tsx
-var ar = (e) => e instanceof Error ? e.message : String(e), K = {
-	margin: 0,
-	fontSize: 11,
-	opacity: .7
-};
-function or(t) {
+var mr = (e) => e instanceof Error ? e.message : String(e);
+function hr(t) {
 	let [n, r] = e.useState(void 0), [i, a] = e.useState(""), o = e.useCallback(async () => {
 		let e = await t.engine.program();
 		r(e), a(""), e && t.engine.version().then(a, () => a(""));
@@ -2166,13 +2270,13 @@ function or(t) {
 		refresh: o
 	};
 }
-function sr(n) {
+function gr(n) {
 	let r = t.ui, [i, a] = e.useState(null), o = (e) => async () => {
 		a(null);
 		try {
 			await e(), n.deps.engine.reset(), n.onChange();
 		} catch (e) {
-			a(ar(e));
+			a(mr(e));
 		}
 	}, s = o(async () => {
 		await t.programs.locate("gmic") || a("No gmic program was found where programs usually are, or it wasn't allowed. Choose it yourself.");
@@ -2182,10 +2286,13 @@ function sr(n) {
 	})), l = o(async () => {
 		n.program && await t.programs.forget(n.program.token);
 	});
-	return /* @__PURE__ */ e.createElement(r.Section, { title: "G'MIC program" }, /* @__PURE__ */ e.createElement(r.Stack, { gap: 6 }, n.program ? /* @__PURE__ */ e.createElement(e.Fragment, null, /* @__PURE__ */ e.createElement("p", { style: {
-		...K,
+	return /* @__PURE__ */ e.createElement(r.Section, { title: "G'MIC program" }, /* @__PURE__ */ e.createElement(r.Stack, { gap: 6 }, n.program ? /* @__PURE__ */ e.createElement(e.Fragment, null, /* @__PURE__ */ e.createElement("div", { style: {
+		display: "grid",
 		wordBreak: "break-all"
-	} }, n.version ? `G'MIC ${n.version}` : "G'MIC", " · ", n.program.path), /* @__PURE__ */ e.createElement(r.Row, {
+	} }, /* @__PURE__ */ e.createElement(r.Text, {
+		tone: "muted",
+		selectable: !0
+	}, n.version ? `G'MIC ${n.version}` : "G'MIC", " · ", n.program.path)), /* @__PURE__ */ e.createElement(r.Row, {
 		gap: 6,
 		wrap: !0
 	}, /* @__PURE__ */ e.createElement(r.Button, {
@@ -2195,39 +2302,36 @@ function sr(n) {
 		size: "sm",
 		variant: "ghost",
 		onClick: l
-	}, "Forget"))) : /* @__PURE__ */ e.createElement(ur, {
+	}, "Forget"))) : /* @__PURE__ */ e.createElement(yr, {
 		find: s,
 		choose: c
-	}), i && /* @__PURE__ */ e.createElement("p", {
+	}), i && /* @__PURE__ */ e.createElement(r.Text, {
 		role: "alert",
-		style: {
-			...K,
-			opacity: 1
-		}
+		selectable: !0
 	}, i)));
 }
-var q = {
+var _r = {
 	margin: 0,
 	paddingLeft: 18,
-	fontSize: 11,
+	listStyleType: "decimal",
 	display: "grid",
 	gap: 6
-}, cr = {
-	fontSize: 11,
-	userSelect: "all"
-}, lr = (e) => void window.open(e, "_blank", "noopener,noreferrer");
-function ur(n) {
-	let r = t.ui, i = e.useMemo(er, []), [a, o] = e.useState(null), [s, c] = e.useState(!1), l = async () => {
-		o("Looking up the newest G'MIC…");
-		let e = await ir((e) => t.network.fetch(e));
-		lr(e), o(e === "https://gmic.eu/download.html" ? "gmic.eu's download page is open in your browser: get the command-line (CLI) zip for Windows." : "Your browser is downloading the zip.");
+}, vr = (e) => void window.open(e, "_blank", "noopener,noreferrer");
+function yr(n) {
+	let r = t.ui, i = e.useMemo(lr, []), [a, o] = e.useState(null), [s, c] = e.useState(!1), l = {
+		..._r,
+		fontSize: r.tokens.textSm
 	}, u = async () => {
-		await navigator.clipboard.writeText(Qn), c(!0);
-	}, d = /* @__PURE__ */ e.createElement("p", { style: K }, "G'MIC is a free program, from gmic.eu, that this panel runs. Set it up once:");
-	return i === "windows" ? /* @__PURE__ */ e.createElement(r.Stack, { gap: 6 }, d, /* @__PURE__ */ e.createElement("ol", { style: q }, /* @__PURE__ */ e.createElement("li", null, /* @__PURE__ */ e.createElement(r.Button, {
+		o("Looking up the newest G'MIC…");
+		let e = await pr((e) => t.network.fetch(e));
+		vr(e), o(e === "https://gmic.eu/download.html" ? "gmic.eu's download page is open in your browser: get the command-line (CLI) zip for Windows." : "Your browser is downloading the zip.");
+	}, d = async () => {
+		await navigator.clipboard.writeText(sr), c(!0);
+	}, f = /* @__PURE__ */ e.createElement(r.Text, { tone: "muted" }, "G'MIC is a free program, from gmic.eu, that this panel runs. Set it up once:");
+	return i === "windows" ? /* @__PURE__ */ e.createElement(r.Stack, { gap: 6 }, f, /* @__PURE__ */ e.createElement("ol", { style: l }, /* @__PURE__ */ e.createElement("li", null, /* @__PURE__ */ e.createElement(r.Button, {
 		size: "sm",
 		variant: "primary",
-		onClick: () => void l()
+		onClick: () => void u()
 	}, "Download G'MIC")), /* @__PURE__ */ e.createElement("li", null, "Unzip it into a folder you keep, such as Documents\\G'MIC."), /* @__PURE__ */ e.createElement("li", null, "Choose gmic.exe in that folder.", /* @__PURE__ */ e.createElement(r.Row, {
 		gap: 6,
 		wrap: !0
@@ -2238,10 +2342,20 @@ function ur(n) {
 		size: "sm",
 		variant: "ghost",
 		onClick: n.find
-	}, "Find G'MIC")))), a && /* @__PURE__ */ e.createElement("p", { style: K }, a)) : i === "mac" ? /* @__PURE__ */ e.createElement(r.Stack, { gap: 6 }, d, /* @__PURE__ */ e.createElement("ol", { style: q }, /* @__PURE__ */ e.createElement("li", null, "Install it with Homebrew: in the Terminal app, run", /* @__PURE__ */ e.createElement(r.Row, { gap: 6 }, /* @__PURE__ */ e.createElement("code", { style: cr }, Qn), /* @__PURE__ */ e.createElement(r.Button, {
+	}, "Find G'MIC")))), a && /* @__PURE__ */ e.createElement(r.Text, { tone: "muted" }, a)) : i === "mac" ? /* @__PURE__ */ e.createElement(r.Stack, { gap: 6 }, f, /* @__PURE__ */ e.createElement("ol", { style: l }, /* @__PURE__ */ e.createElement("li", null, "Install it with Homebrew: in the Terminal app, run", /* @__PURE__ */ e.createElement(r.Row, { gap: 6 }, /* @__PURE__ */ e.createElement("div", { style: {
+		flex: 1,
+		minWidth: 0
+	} }, /* @__PURE__ */ e.createElement(r.TextArea, {
+		mono: !0,
+		readOnly: !0,
+		rows: 1,
+		"aria-label": "Homebrew command",
+		value: sr,
+		onChange: () => {}
+	})), /* @__PURE__ */ e.createElement(r.Button, {
 		size: "sm",
 		variant: "ghost",
-		onClick: () => void u()
+		onClick: () => void d()
 	}, s ? "Copied" : "Copy"))), /* @__PURE__ */ e.createElement("li", null, "Then find it here.", /* @__PURE__ */ e.createElement(r.Row, {
 		gap: 6,
 		wrap: !0
@@ -2252,7 +2366,7 @@ function ur(n) {
 	}, "Find G'MIC"), /* @__PURE__ */ e.createElement(r.Button, {
 		size: "sm",
 		onClick: n.choose
-	}, "Choose…")))), /* @__PURE__ */ e.createElement("p", { style: K }, "No Homebrew yet? It installs from brew.sh.")) : /* @__PURE__ */ e.createElement(r.Stack, { gap: 6 }, d, /* @__PURE__ */ e.createElement("ol", { style: q }, /* @__PURE__ */ e.createElement("li", null, "Install your distribution's gmic package, such as sudo apt install gmic or sudo dnf install gmic."), /* @__PURE__ */ e.createElement("li", null, "Then find it here.", /* @__PURE__ */ e.createElement(r.Row, {
+	}, "Choose…")))), /* @__PURE__ */ e.createElement(r.Text, { tone: "muted" }, "No Homebrew yet? It installs from brew.sh.")) : /* @__PURE__ */ e.createElement(r.Stack, { gap: 6 }, f, /* @__PURE__ */ e.createElement("ol", { style: l }, /* @__PURE__ */ e.createElement("li", null, "Install your distribution's gmic package, such as sudo apt install gmic or sudo dnf install gmic."), /* @__PURE__ */ e.createElement("li", null, "Then find it here.", /* @__PURE__ */ e.createElement(r.Row, {
 		gap: 6,
 		wrap: !0
 	}, /* @__PURE__ */ e.createElement(r.Button, {
@@ -2265,16 +2379,12 @@ function ur(n) {
 	}, "Choose…"), /* @__PURE__ */ e.createElement(r.Button, {
 		size: "sm",
 		variant: "ghost",
-		onClick: () => lr(G)
+		onClick: () => vr(Y)
 	}, "Download page")))));
 }
 //#endregion
 //#region src/Prefs.tsx
-var dr = {
-	margin: 0,
-	fontSize: 11,
-	opacity: .7
-}, J = "previewSize", fr = [
+var X = "previewSize", br = [
 	{
 		value: "screen",
 		label: "As shown on screen"
@@ -2288,22 +2398,22 @@ var dr = {
 		label: "1024 px at most (fastest)"
 	}
 ];
-function pr(e, t) {
-	let n = e.get(J, "screen"), r = typeof n == "string" && /^\d+$/.test(n) ? Number(n) : Infinity;
+function xr(e, t) {
+	let n = e.get(X, "screen"), r = typeof n == "string" && /^\d+$/.test(n) ? Number(n) : Infinity;
 	return Math.max(64, Math.round(Math.min(t, r)));
 }
-function mr(n) {
-	let r = t.ui, i = L((e) => e.catalogue), a = L((e) => e.problem), o = L((e) => e.loading), s = i?.categories.reduce((e, t) => e + t.filters.length, 0) ?? 0;
+function Sr(n) {
+	let r = t.ui, i = V((e) => e.catalogue), a = V((e) => e.problem), o = V((e) => e.loading), s = i?.categories.reduce((e, t) => e + t.filters.length, 0) ?? 0, c = o ? void 0 : i ? `${s} filters${i.version ? `, for G'MIC ${i.version}` : ""}.` : a ? a.needsUpdate ? "G'MIC's filter list comes with its update, which hasn't been downloaded yet." : a.text : void 0;
 	return /* @__PURE__ */ e.createElement(r.Section, { title: "Filters" }, /* @__PURE__ */ e.createElement(r.Stack, { gap: 6 }, o && /* @__PURE__ */ e.createElement(r.ProgressBar, {
 		indeterminate: !0,
 		label: "Reading G'MIC's filters…"
-	}), !o && i && /* @__PURE__ */ e.createElement("p", { style: dr }, `${s} filters${i.version ? `, for G'MIC ${i.version}` : ""}.`), !o && a && /* @__PURE__ */ e.createElement("p", { style: dr }, a.needsUpdate ? "G'MIC's filter list comes with its update, which hasn't been downloaded yet." : a.text), /* @__PURE__ */ e.createElement(r.Row, { gap: 6 }, /* @__PURE__ */ e.createElement(r.Button, {
+	}), /* @__PURE__ */ e.createElement(r.Field, { hint: c }, /* @__PURE__ */ e.createElement(r.Row, { gap: 6 }, /* @__PURE__ */ e.createElement(r.Button, {
 		size: "sm",
 		disabled: o,
-		onClick: () => void I(n.deps, !0)
-	}, i ? "Update filters" : "Download filters"))));
+		onClick: () => void B(n.deps, !0)
+	}, i ? "Update filters" : "Download filters")))));
 }
-function hr(n) {
+function Cr(n) {
 	let r = t.ui, [i, a] = e.useState(n.value);
 	return /* @__PURE__ */ e.createElement(r.Field, {
 		label: n.label,
@@ -2317,36 +2427,185 @@ function hr(n) {
 		}
 	}));
 }
-function gr(n) {
-	let r = t.ui, { program: i, version: a, refresh: o } = or(n.deps);
-	return i === void 0 ? null : /* @__PURE__ */ e.createElement(r.Stack, { gap: 12 }, /* @__PURE__ */ e.createElement(sr, {
+function wr(n) {
+	let r = t.ui, { program: i, version: a, refresh: o } = hr(n.deps);
+	return i === void 0 ? null : /* @__PURE__ */ e.createElement(r.Stack, { gap: 12 }, /* @__PURE__ */ e.createElement(gr, {
 		deps: n.deps,
 		program: i,
 		version: a,
 		onChange: () => {
-			o(), I(n.deps);
+			o(), B(n.deps);
 		}
-	}), i && /* @__PURE__ */ e.createElement(mr, { deps: n.deps }), /* @__PURE__ */ e.createElement(r.Section, { title: "Preview" }, /* @__PURE__ */ e.createElement(hr, {
+	}), i && /* @__PURE__ */ e.createElement(Sr, { deps: n.deps }), /* @__PURE__ */ e.createElement(r.Section, { title: "Preview" }, /* @__PURE__ */ e.createElement(Cr, {
 		label: "Preview size",
 		hint: "How large a picture G'MIC previews in Develop. Smaller is faster; exports always run at full size.",
-		value: String(t.settings.get(J, "screen")),
-		options: fr,
-		onChange: (e) => t.settings.set(J, e)
-	})), /* @__PURE__ */ e.createElement(r.Section, { title: "gmic command" }, /* @__PURE__ */ e.createElement(hr, {
+		value: String(t.settings.get(X, "screen")),
+		options: br,
+		onChange: (e) => t.settings.set(X, e)
+	})), /* @__PURE__ */ e.createElement(r.Section, { title: "gmic command" }, /* @__PURE__ */ e.createElement(Cr, {
 		label: "Render at",
 		hint: "The size the gmic command in the Terminal and at the command line runs at, each result saved beside its photo.",
-		value: String(Yn(t.settings) ?? "full"),
-		options: Jn,
-		onChange: (e) => Xn(t.settings, e)
+		value: String(ir(t.settings) ?? "full"),
+		options: rr,
+		onChange: (e) => ar(t.settings, e)
 	})));
 }
 //#endregion
+//#region src/ParamControls.tsx
+function Tr(n) {
+	let r = t.ui, [i, a] = fn(n.value), o = n.value.length > 3 ? n.value[3] : null;
+	return /* @__PURE__ */ e.createElement(r.Row, { gap: 6 }, /* @__PURE__ */ e.createElement("div", { style: {
+		flex: 1,
+		minWidth: 0
+	} }, /* @__PURE__ */ e.createElement(r.ColourField, {
+		label: n.name,
+		hue: i.hue,
+		saturation: i.saturation,
+		lightness: i.lightness,
+		pick: cn,
+		onChange: (e) => {
+			let t = a(e);
+			n.onChange(o === null ? t : [...t, o]);
+		},
+		onCommit: n.onCommit
+	})), o !== null && /* @__PURE__ */ e.createElement(e.Fragment, null, /* @__PURE__ */ e.createElement(r.Text, { tone: "muted" }, "Opacity"), /* @__PURE__ */ e.createElement(r.NumberInput, {
+		value: o,
+		min: 0,
+		max: 255,
+		width: "4.5em",
+		"aria-label": `${n.name} opacity`,
+		onBlur: n.onCommit,
+		onChange: (e) => n.onChange([...n.value.slice(0, 3), Math.max(0, Math.min(255, e))])
+	})));
+}
+function Er(e) {
+	if (e.kind === "int") return 1;
+	let t = Math.max((e.max - e.min) / 200, 1e-4), n = 10 ** Math.floor(Math.log10(t)), r = Number(([
+		1,
+		2,
+		5
+	].map((e) => e * n).find((e) => e >= t) ?? 10 * n).toPrecision(1)), i = (e) => Math.abs(e - Math.round(e / r) * r) > r * 1e-6;
+	for (; (i(e.min) || i(e.default)) && r > 1e-4;) r = Number((r / 10).toPrecision(1));
+	return r;
+}
+function Dr(e, t, n) {
+	let r = (String(n).split(".")[1] ?? "").length;
+	return Number((Math.round((e - t) / n) * n + t).toFixed(r));
+}
+var Or = .01, kr = (e) => Number(e.toFixed(2)), Ar = (e) => e.includes("%") ? e : `${e} (%)`, jr = (e) => e.kind === "float" || e.kind === "int", Mr = (e) => e.kind === "note" || e.kind === "fixed" || e.kind === "link";
+function Nr(e) {
+	let t = [];
+	return e.forEach((e, n) => {
+		if (Mr(e)) return;
+		let r = t.at(-1);
+		r && jr(e) && jr(r[0].p) ? r.push({
+			p: e,
+			i: n
+		}) : t.push([{
+			p: e,
+			i: n
+		}]);
+	}), t;
+}
+function Pr(n) {
+	let r = t.ui, { Slider: i } = t.components, a = (e, t) => {
+		n.onChange(e, t), n.onCommit(e);
+	}, o = ({ p: t, i: o }) => {
+		switch (t.kind) {
+			case "float":
+			case "int": {
+				let r = Er(t);
+				return /* @__PURE__ */ e.createElement(i, {
+					key: o,
+					label: t.name,
+					value: Dr(Number(n.values[t.name] ?? t.default), t.min, r),
+					min: t.min,
+					max: t.max,
+					step: r,
+					defaultValue: t.default,
+					onChange: (e) => n.onChange(t.name, t.kind === "int" ? Math.round(e) : e),
+					onCommit: () => n.onCommit(t.name)
+				});
+			}
+			case "bool": return /* @__PURE__ */ e.createElement(r.Toggle, {
+				key: o,
+				label: t.name,
+				checked: n.values[t.name] === !0,
+				onChange: (e) => a(t.name, e)
+			});
+			case "choice": return /* @__PURE__ */ e.createElement(r.Field, {
+				key: o,
+				label: t.name
+			}, /* @__PURE__ */ e.createElement(r.Select, {
+				ariaLabel: t.name,
+				value: String(n.values[t.name] ?? t.default),
+				options: t.choices.map((e, t) => ({
+					value: String(t),
+					label: e
+				})),
+				onChange: (e) => a(t.name, Number(e))
+			}));
+			case "color": {
+				let r = n.values[t.name];
+				return /* @__PURE__ */ e.createElement(Tr, {
+					key: o,
+					name: t.name,
+					value: Array.isArray(r) ? r : t.default,
+					onChange: (e) => n.onChange(t.name, e),
+					onCommit: () => n.onCommit(t.name)
+				});
+			}
+			case "point": {
+				let i = n.values[t.name], [a, s] = (Array.isArray(i) ? i : t.default).map(kr);
+				return /* @__PURE__ */ e.createElement(r.Field, {
+					key: o,
+					label: Ar(t.name)
+				}, /* @__PURE__ */ e.createElement(r.Row, { gap: 6 }, /* @__PURE__ */ e.createElement(r.Text, { tone: "muted" }, "X"), /* @__PURE__ */ e.createElement(r.NumberInput, {
+					value: a,
+					step: Or,
+					width: "5em",
+					"aria-label": `${t.name} x`,
+					onBlur: () => n.onCommit(t.name),
+					onChange: (e) => n.onChange(t.name, [e, s])
+				}), /* @__PURE__ */ e.createElement(r.Text, { tone: "muted" }, "Y"), /* @__PURE__ */ e.createElement(r.NumberInput, {
+					value: s,
+					step: Or,
+					width: "5em",
+					"aria-label": `${t.name} y`,
+					onBlur: () => n.onCommit(t.name),
+					onChange: (e) => n.onChange(t.name, [a, e])
+				})));
+			}
+			case "text": return /* @__PURE__ */ e.createElement(r.Field, {
+				key: o,
+				label: t.name
+			}, /* @__PURE__ */ e.createElement(r.TextInput, {
+				"aria-label": t.name,
+				value: String(n.values[t.name] ?? t.default),
+				onBlur: () => n.onCommit(t.name),
+				onChange: (e) => n.onChange(t.name, e)
+			}));
+			case "separator": return /* @__PURE__ */ e.createElement("div", {
+				key: o,
+				style: { height: 4 }
+			});
+			case "note":
+			case "fixed":
+			case "link": return null;
+		}
+	};
+	return /* @__PURE__ */ e.createElement(r.Stack, { gap: 6 }, Nr(n.params).map((t) => jr(t[0].p) ? /* @__PURE__ */ e.createElement(r.Stack, {
+		key: `s${t[0].i}`,
+		gap: 2
+	}, t.map(o)) : o(t[0])));
+}
+//#endregion
 //#region src/Overlay.tsx
-var _r = {
+var Fr = {
 	encoding: "perceptual",
 	primaries: "rec709"
 };
-function vr(e, t) {
+function Ir(e, t) {
 	return [
 		(e.x - t.x) / t.w,
 		(e.y - t.y) / t.h,
@@ -2354,7 +2613,7 @@ function vr(e, t) {
 		e.h / t.h
 	];
 }
-function yr(e, t) {
+function Lr(e, t) {
 	return JSON.stringify([
 		e,
 		t.crop,
@@ -2364,79 +2623,100 @@ function yr(e, t) {
 		t.guidedLines
 	]);
 }
-var br = (e) => Object.entries(e).some(([e, t]) => t && !e.startsWith("gmic.f."));
-function xr(e, t, n) {
-	let r = Object.keys(n).filter((e) => !e.startsWith(`${D}.`)).sort().map((e) => [e, n[e]]);
+var Rr = (e) => Object.entries(e).some(([e, t]) => t && !e.startsWith("gmic.f."));
+function zr(e, t, n) {
+	let r = Object.keys(n).filter((e) => !e.startsWith(`${A}.`)).sort().map((e) => [e, n[e]]);
 	return JSON.stringify([
 		e,
 		t,
 		r
 	]);
 }
-function Sr(n, r) {
+function Br(n, r) {
 	let i = e.useRef(r);
 	i.current = r;
 	let a = e.useRef(null);
 	e.useEffect(() => {
-		let e = 0, r = new Wn({
+		let e = 0, r = new $n({
 			delay: 120,
 			async capture(e) {
 				let { rect: n, imageRect: r } = i.current;
 				if (!n || !r) return null;
 				let a = t.stores.useDevelopStore.getState().params, o = await t.develop.captureFloatFrame(a, {
 					point: "pre-output",
-					space: _r,
+					space: Fr,
 					maxEdge: e
 				});
 				return o ? {
 					rgba: o.data,
 					width: o.width,
 					height: o.height,
-					area: vr(n, r)
+					area: Ir(n, r)
+				} : null;
+			},
+			async captureWhole() {
+				let { photoId: e, params: n, paramBag: r } = t.stores.useDevelopStore.getState();
+				if (!e) return null;
+				let i = await t.develop.renderPhotoFloatFrame(e, n, {
+					point: "pre-output",
+					space: Fr,
+					paramBag: r
+				});
+				return i ? {
+					rgba: i.data,
+					width: i.width,
+					height: i.height,
+					area: [
+						0,
+						0,
+						1,
+						1
+					]
 				} : null;
 			},
 			run(e, t, r) {
-				let i = En(t, F().getState().catalogue, r);
-				return n.engine.runStack(e, i, { vars: Ce(e.width, e.height, !0) });
+				let i = Mn(t, z().getState().catalogue, r);
+				return n.engine.runStack(e, i, { vars: Ee(e.width, e.height, !0) });
 			},
 			upload(n, r, i) {
-				e++, t.setStageTexture(D, "gmicOut", Pn(r.rgba, r.width, r.height, e), n), t.setStageTexture(D, "gmicIn", Pn(i.rgba, i.width, i.height, e), n);
+				e++, t.setStageTexture(A, "gmicOut", Vn(r.rgba, r.width, r.height, e), n), t.setStageTexture(A, "gmicIn", Vn(i.rgba, i.width, i.height, e), n);
 			},
 			forget(e) {
-				t.setStageTexture(D, "gmicOut", null, e), t.setStageTexture(D, "gmicIn", null, e);
+				t.setStageTexture(A, "gmicOut", null, e), t.setStageTexture(A, "gmicIn", null, e);
 			},
 			view(e, n, r, i) {
 				t.develop.setViewValues(e === 0 ? null : {
-					[H("mode")]: e,
-					[H("area")]: [...n],
-					[H("place")]: [...r],
-					[H("gmicOut")]: i,
-					[H("gmicIn")]: i
+					[K("mode")]: e,
+					[K("area")]: [...n],
+					[K("place")]: [...r],
+					[K("gmicOut")]: i,
+					[K("gmicIn")]: i
 				});
 			},
-			status: (e) => F().setState({ status: e })
+			status: (e) => z().setState({ status: e })
 		});
 		return a.current = r, () => {
 			r.dispose(), a.current = null, t.develop.setViewValues(null);
 		};
 	}, [n]);
-	let o = R(), s = t.stores.useDevelopStore((e) => e.photoId), c = t.stores.useDevelopStore((e) => e.params), l = t.stores.useDevelopStore((e) => e.paramBag), u = t.stores.useDevelopStore((e) => e.bypassedPanels), d = L((e) => e.catalogue), [f, p] = e.useState(() => t.settings.get(J, "screen"));
+	let o = H(), s = t.stores.useDevelopStore((e) => e.photoId), c = t.stores.useDevelopStore((e) => e.params), l = t.stores.useDevelopStore((e) => e.paramBag), u = t.stores.useDevelopStore((e) => e.bypassedPanels), d = V((e) => e.catalogue), [f, p] = e.useState(() => t.settings.get(X, "screen"));
 	e.useEffect(() => t.settings.onChange((e, t) => e === "previewSize" && p(t)), []);
 	let { rect: m, imageRect: h, nonce: g } = r;
 	e.useEffect(() => {
 		let e = a.current;
 		if (!e) return;
-		let n = xt(o, l, (e) => u[O(e)] === !0);
+		let n = Ct(o, l, (e) => u[j(e)] === !0);
 		if (!s || !m || !h || n.length === 0) return e.update(null);
-		if (!d && n.some((e) => e.kind === "filter")) return en(), e.update(null);
+		if (!d && n.some((e) => e.kind === "filter")) return nn(), e.update(null);
 		let r = Math.max(m.w, m.h) * (window.devicePixelRatio || 1);
 		e.update({
 			stack: n,
-			frame: yr(s, c),
-			upstream: xr(s, c, l),
-			held: br(u),
-			area: vr(m, h),
-			maxEdge: Math.min(pr(t.settings, r), Rn(m.w / m.h))
+			frame: Lr(s, c),
+			upstream: zr(s, c, l),
+			held: Rr(u),
+			area: Ir(m, h),
+			maxEdge: Math.min(xr(t.settings, r), Gn(m.w / m.h)),
+			whole: Nn(n, d)
 		});
 	}, [
 		n,
@@ -2452,18 +2732,18 @@ function Sr(n, r) {
 		f
 	]);
 }
-var Cr = [-200, 300];
-function wr(n) {
-	let r = e.useRef(null), [i, a] = e.useState(null), o = t.stores.useDevelopStore((e) => e.paramBag[O(n.item.id)]), s = L((e) => e.catalogue), c = A({ [O(n.item.id)]: o }, n.item.id), l = Sn(n.item, s), u = V(l, c?.values ?? {}), d = l.filter((e) => e.kind === "point");
+var Vr = [-200, 300];
+function Hr(n) {
+	let r = e.useRef(null), [i, a] = e.useState(null), o = t.stores.useDevelopStore((e) => e.paramBag[j(n.item.id)]), s = V((e) => e.catalogue), c = N({ [j(n.item.id)]: o }, n.item.id), l = On(n.item, s), u = G(l, c?.values ?? {}), d = l.filter((e) => e.kind === "point");
 	if (!c?.on || d.length === 0) return null;
 	let f = (e) => {
 		let t = r.current;
-		return t ? an(t, e, n.image, Cr) : null;
+		return t ? sn(t, e, n.image, Vr) : null;
 	}, p = (e, r) => {
 		let i = f(r);
 		if (!i) return;
-		let a = A(t.stores.useDevelopStore.getState().paramBag, n.item.id);
-		t.stores.useDevelopStore.getState().setDynParams(vt(n.item.id, yt(a, e, i)));
+		let a = N(t.stores.useDevelopStore.getState().paramBag, n.item.id);
+		t.stores.useDevelopStore.getState().setDynParams(P(n.item.id, xt(a, e, i.map(kr))));
 	};
 	return /* @__PURE__ */ e.createElement("div", {
 		ref: r,
@@ -2482,7 +2762,7 @@ function wr(n) {
 			"aria-valuetext": `${Math.round(o)} %, ${Math.round(s)} %`,
 			title: r.name,
 			style: {
-				...rn(14),
+				...on(14),
 				background: "rgba(255,255,255,0.15)",
 				left: n.image.x + o / 100 * n.image.w,
 				top: n.image.y + s / 100 * n.image.h
@@ -2498,39 +2778,39 @@ function wr(n) {
 		});
 	}));
 }
-function Tr(n) {
+function Ur(n) {
 	let r = t.develop.useDevelopOverlay();
-	Sr(n.deps, r);
-	let i = L((e) => e.focus), a = R().find((e) => e.id === i), o = Dr();
-	return /* @__PURE__ */ e.createElement(e.Fragment, null, r.rect && /* @__PURE__ */ e.createElement(kr, { shown: r.rect }), a && r.imageRect && !o && /* @__PURE__ */ e.createElement(Ar, {
+	Br(n.deps, r);
+	let i = V((e) => e.focus), a = H().find((e) => e.id === i), o = Gr();
+	return /* @__PURE__ */ e.createElement(e.Fragment, null, r.rect && /* @__PURE__ */ e.createElement(qr, { shown: r.rect }), a && r.imageRect && !o && /* @__PURE__ */ e.createElement(Jr, {
 		item: a,
 		image: r.imageRect
 	}));
 }
-var Er = {
-	overlay: Or,
+var Wr = {
+	overlay: Kr,
 	zoomable: !0,
-	onEscape: () => F().setState({ placing: null })
+	onEscape: () => z().setState({ placing: null })
 };
-function Dr() {
-	let n = L((e) => e.placing !== null), r = t.develop.useCanvasToolHeld(), i = e.useRef(!1);
+function Gr() {
+	let n = V((e) => e.placing !== null), r = t.develop.useCanvasToolHeld(), i = e.useRef(!1);
 	return e.useEffect(() => {
-		!r && i.current && F().setState({ placing: null });
+		!r && i.current && z().setState({ placing: null });
 	}, [r]), e.useEffect(() => {
-		if (n) return t.develop.setCanvasTool(Er), i.current = !0, () => {
+		if (n) return t.develop.setCanvasTool(Wr), i.current = !0, () => {
 			i.current = !1, t.develop.setCanvasTool(null);
 		};
 	}, [n]), n;
 }
-function Or() {
-	let n = t.develop.useDevelopOverlay(), r = L((e) => e.placing), i = R().find((e) => e.id === r);
-	return i && n.imageRect ? /* @__PURE__ */ e.createElement(Ar, {
+function Kr() {
+	let n = t.develop.useDevelopOverlay(), r = V((e) => e.placing), i = H().find((e) => e.id === r);
+	return i && n.imageRect ? /* @__PURE__ */ e.createElement(Jr, {
 		item: i,
 		image: n.imageRect
 	}) : null;
 }
-function kr(n) {
-	let r = L((e) => e.status.busy);
+function qr(n) {
+	let r = V((e) => e.status.busy);
 	if (!t.ui.useDelayedFlag(r, 250)) return null;
 	let { x: i, y: a, w: o } = n.shown, { tokens: s } = t.ui;
 	return /* @__PURE__ */ e.createElement(e.Fragment, null, /* @__PURE__ */ e.createElement("div", {
@@ -2563,348 +2843,223 @@ function kr(n) {
 			left: i + o - 8,
 			top: a + 8,
 			transform: "translateX(-100%)",
-			padding: "2px 8px",
-			borderRadius: 4,
-			background: s.surface2,
-			color: s.textMuted,
-			fontSize: 11,
-			pointerEvents: "none",
-			whiteSpace: "nowrap"
+			pointerEvents: "none"
 		}
-	}, /* @__PURE__ */ e.createElement(t.ui.LoadingDots, { label: "G'MIC" })));
+	}, /* @__PURE__ */ e.createElement(t.ui.Badge, null, /* @__PURE__ */ e.createElement(t.ui.LoadingDots, { label: "G'MIC" }))));
 }
-function Ar(n) {
-	let { item: r, image: i } = n, a = t.stores.useDevelopStore((e) => e.paramBag[O(r.id)]), o = L((e) => e.catalogue), s = r.kind === "filter" ? o?.categories.flatMap((e) => e.filters).find((e) => e.command === r.command) : void 0, c = s?.interactive ? gn(s.command) : void 0, l = L((e) => e.placing === r.id);
-	if (!c?.Canvas || !s) return /* @__PURE__ */ e.createElement(wr, {
+function Jr(n) {
+	let { item: r, image: i } = n, a = t.stores.useDevelopStore((e) => e.paramBag[j(r.id)]), o = V((e) => e.catalogue), s = r.kind === "filter" && o ? y(o, r) ?? void 0 : void 0, c = s?.interactive ? W(s.command) : void 0, l = V((e) => e.placing === r.id);
+	if (!c?.Canvas || !s) return /* @__PURE__ */ e.createElement(Hr, {
 		item: r,
 		image: i
 	});
-	let u = A({ [O(r.id)]: a }, r.id);
+	let u = N({ [j(r.id)]: a }, r.id);
 	if (!u?.on && !l) return null;
 	let d = c.Canvas;
 	return /* @__PURE__ */ e.createElement(d, {
 		id: r.id,
 		name: r.name,
 		filter: s,
-		values: V(s.params, u?.values ?? {}),
+		values: G(s.params, u?.values ?? {}),
 		data: u?.data,
 		image: i,
 		setData: (e) => {
-			let n = A(t.stores.useDevelopStore.getState().paramBag, r.id);
-			t.stores.useDevelopStore.getState().setDynParams(vt(r.id, bt(n, e)));
+			let n = N(t.stores.useDevelopStore.getState().paramBag, r.id);
+			t.stores.useDevelopStore.getState().setDynParams(P(r.id, St(n, e)));
 		},
 		commit: (e) => void t.stores.useDevelopStore.getState().commitEdit(`G'MIC: ${e}`)
 	});
 }
 //#endregion
-//#region src/ParamControls.tsx
-var jr = (e) => `#${e.slice(0, 3).map((e) => Math.max(0, Math.min(255, Math.round(e))).toString(16).padStart(2, "0")).join("")}`;
-function Mr(e) {
-	let t = /^#?([0-9a-f]{6})$/i.exec(e.trim());
-	return t ? t[1].match(/../g).map((e) => parseInt(e, 16)) : null;
-}
-function Nr(n) {
-	let r = t.ui, [i, a] = e.useState(jr(n.value));
-	e.useEffect(() => a(jr(n.value)), [n.value]);
-	let o = n.value.length > 3 ? n.value[3] : null;
-	return /* @__PURE__ */ e.createElement(r.Field, { label: n.name }, /* @__PURE__ */ e.createElement(r.Row, { gap: 6 }, /* @__PURE__ */ e.createElement(r.TextInput, {
-		value: i,
-		"aria-label": n.name,
-		onBlur: n.onCommit,
-		onChange: (e) => {
-			a(e);
-			let t = Mr(e);
-			t && n.onChange(o === null ? t : [...t, o]);
-		}
-	}), o !== null && /* @__PURE__ */ e.createElement(r.NumberInput, {
-		value: o,
-		min: 0,
-		max: 255,
-		width: "4.5em",
-		"aria-label": `${n.name} opacity`,
-		onBlur: n.onCommit,
-		onChange: (e) => n.onChange([...n.value.slice(0, 3), Math.max(0, Math.min(255, e))])
-	})));
-}
-var Pr = {
-	margin: 0,
-	fontSize: 11,
-	opacity: .7,
-	whiteSpace: "pre-wrap"
-};
-function Fr(n) {
-	let r = t.ui, { Slider: i } = t.components, a = (e, t) => {
-		n.onChange(e, t), n.onCommit(e);
-	};
-	return /* @__PURE__ */ e.createElement(r.Stack, { gap: 6 }, n.params.map((t, o) => {
-		switch (t.kind) {
-			case "float":
-			case "int": {
-				let r = Number(n.values[t.name] ?? t.default), a = t.kind === "int" ? 1 : Math.max((t.max - t.min) / 200, 1e-4);
-				return /* @__PURE__ */ e.createElement(i, {
-					key: o,
-					label: t.name,
-					value: r,
-					min: t.min,
-					max: t.max,
-					step: a,
-					defaultValue: t.default,
-					onChange: (e) => n.onChange(t.name, t.kind === "int" ? Math.round(e) : e),
-					onCommit: () => n.onCommit(t.name)
-				});
-			}
-			case "bool": return /* @__PURE__ */ e.createElement(r.Toggle, {
-				key: o,
-				label: t.name,
-				checked: n.values[t.name] === !0,
-				onChange: (e) => a(t.name, e)
-			});
-			case "choice": return /* @__PURE__ */ e.createElement(r.Field, {
-				key: o,
-				label: t.name
-			}, /* @__PURE__ */ e.createElement(r.Select, {
-				ariaLabel: t.name,
-				value: String(n.values[t.name] ?? t.default),
-				options: t.choices.map((e, t) => ({
-					value: String(t),
-					label: e
-				})),
-				onChange: (e) => a(t.name, Number(e))
-			}));
-			case "color": {
-				let r = n.values[t.name];
-				return /* @__PURE__ */ e.createElement(Nr, {
-					key: o,
-					name: t.name,
-					value: Array.isArray(r) ? r : t.default,
-					onChange: (e) => n.onChange(t.name, e),
-					onCommit: () => n.onCommit(t.name)
-				});
-			}
-			case "point": {
-				let i = n.values[t.name], [a, s] = Array.isArray(i) ? i : t.default;
-				return /* @__PURE__ */ e.createElement(r.Field, {
-					key: o,
-					label: `${t.name} (%)`
-				}, /* @__PURE__ */ e.createElement(r.Row, { gap: 6 }, /* @__PURE__ */ e.createElement(r.NumberInput, {
-					value: a,
-					width: "5em",
-					"aria-label": `${t.name} x`,
-					onBlur: () => n.onCommit(t.name),
-					onChange: (e) => n.onChange(t.name, [e, s])
-				}), /* @__PURE__ */ e.createElement(r.NumberInput, {
-					value: s,
-					width: "5em",
-					"aria-label": `${t.name} y`,
-					onBlur: () => n.onCommit(t.name),
-					onChange: (e) => n.onChange(t.name, [a, e])
-				})));
-			}
-			case "text": return /* @__PURE__ */ e.createElement(r.Field, {
-				key: o,
-				label: t.name
-			}, /* @__PURE__ */ e.createElement(r.TextInput, {
-				"aria-label": t.name,
-				value: String(n.values[t.name] ?? t.default),
-				onBlur: () => n.onCommit(t.name),
-				onChange: (e) => n.onChange(t.name, e)
-			}));
-			case "note": return t.text ? /* @__PURE__ */ e.createElement("p", {
-				key: o,
-				style: Pr
-			}, t.text) : null;
-			case "separator": return /* @__PURE__ */ e.createElement("div", {
-				key: o,
-				style: { height: 4 }
-			});
-			case "fixed":
-			case "link": return null;
-		}
-	}));
-}
-//#endregion
 //#region src/FilterPanel.tsx
-var Y = {
-	margin: 0,
-	fontSize: 11,
-	opacity: .7
-}, Ir = {
+var Yr = {
 	actual: "Its settings are in pixels: judge it at 100 %.",
 	whole: "Judge it with the whole photo in view: zoomed in, its preview can differ from the export."
 };
-function X(e, n) {
-	t.stores.useDevelopStore.getState().setDynParams(vt(e, n));
+function Z(e, n) {
+	t.stores.useDevelopStore.getState().setDynParams(P(e, n));
 }
-function Z(e) {
+function Q(e) {
 	t.stores.useDevelopStore.getState().commitEdit(`G'MIC: ${e}`);
 }
-function Lr(e) {
-	X(e.id, {
+function Xr(e) {
+	Z(e.id, {
 		on: !1,
 		values: {}
-	}), Z(`${e.name} reset`);
+	}), Q(`${e.name} reset`);
 }
-function Rr(n) {
-	let r = t.ui, { item: i } = n, a = t.stores.useDevelopStore((e) => e.paramBag[O(i.id)]), o = L((e) => e.catalogue), s = L((e) => e.problem), c = L((e) => e.status.error), l = A({ [O(i.id)]: a }, i.id), u = e.useMemo(() => Sn(i, o), [i, o]), d = e.useMemo(() => V(u, l?.values ?? {}), [u, l?.values]);
+function Zr(n) {
+	let r = t.ui, { item: i } = n, a = t.stores.useDevelopStore((e) => e.paramBag[j(i.id)]), o = V((e) => e.catalogue), s = V((e) => e.problem), c = V((e) => e.status.error), l = N({ [j(i.id)]: a }, i.id), u = e.useMemo(() => On(i, o), [i, o]), d = e.useMemo(() => G(u, l?.values ?? {}), [u, l?.values]);
 	e.useEffect(() => {
-		i.kind === "filter" && en();
+		i.kind === "filter" && nn();
 	}, [i.kind]);
-	let f = i.kind === "filter" && o ? o.categories.flatMap((e) => e.filters).find((e) => e.command === i.command) : void 0;
-	if (i.kind === "filter" && !o) return /* @__PURE__ */ e.createElement(r.Stack, { gap: 6 }, /* @__PURE__ */ e.createElement("p", { style: Y }, s ? s.text : "Reading G'MIC's filters…"), s && /* @__PURE__ */ e.createElement(r.Button, {
+	let f = i.kind === "filter" && o ? y(o, i) ?? void 0 : void 0;
+	if (i.kind === "filter" && !o) return /* @__PURE__ */ e.createElement(r.Stack, { gap: 6 }, /* @__PURE__ */ e.createElement(r.Text, { tone: "muted" }, s ? s.text : "Reading G'MIC's filters…"), s && /* @__PURE__ */ e.createElement(r.Button, {
 		size: "sm",
-		onClick: () => nn("filters")
+		onClick: () => an("filters")
 	}, "Open the G'MIC store"));
-	if (i.kind === "filter" && !f) return /* @__PURE__ */ e.createElement("p", { style: Y }, "This G'MIC has no \"", i.name, "\" filter. Update G'MIC's filters in Preferences, or remove it in the G'MIC store.");
-	let p = f?.interactive ? gn(f.command) : void 0, m = p ? u.filter((e) => "name" in e && p.settings.includes(e.name)) : u;
-	return /* @__PURE__ */ e.createElement(r.Stack, { gap: 8 }, /* @__PURE__ */ e.createElement(r.Toggle, {
+	if (i.kind === "filter" && !f) return /* @__PURE__ */ e.createElement(r.Stack, { gap: 6 }, /* @__PURE__ */ e.createElement(r.Text, { tone: "muted" }, "This G'MIC has no \"", i.name, "\" filter. Update G'MIC's filters in Preferences, or remove it in the G'MIC store."));
+	let p = f?.interactive ? W(f.command) : void 0, m = p ? u.filter((e) => "name" in e && p.settings.includes(e.name)) : u, h = (e, t) => Z(i.id, xt(Qr(i.id), e, t)), g = m.flatMap((e) => e.kind === "note" && e.text ? [e.text] : []).join("\n\n"), _ = p?.previewScale ?? f?.previewScale ?? "any", v = _ === "any" ? null : _;
+	return /* @__PURE__ */ e.createElement(r.Stack, { gap: 8 }, /* @__PURE__ */ e.createElement(r.Row, {
+		gap: 6,
+		justify: "space-between"
+	}, /* @__PURE__ */ e.createElement(r.Toggle, {
 		label: "On",
 		checked: l?.on === !0,
 		onChange: (e) => {
-			X(i.id, {
+			let t = Qr(i.id);
+			Z(i.id, {
+				...t,
 				on: e,
-				values: zr(i.id)?.values ?? d
-			}), Z(`${i.name} ${e ? "on" : "off"}`);
+				values: t?.values ?? d
+			}), Q(`${i.name} ${e ? "on" : "off"}`);
 		}
-	}), f && f.previewScale !== "any" && /* @__PURE__ */ e.createElement("p", { style: Y }, Ir[f.previewScale]), /* @__PURE__ */ e.createElement(Fr, {
+	}), (v || g !== "") && /* @__PURE__ */ e.createElement(r.Row, { gap: 4 }, v && /* @__PURE__ */ e.createElement("span", { title: Yr[v] }, /* @__PURE__ */ e.createElement(r.Badge, null, v === "actual" ? "100 %" : "Whole photo")), g !== "" && /* @__PURE__ */ e.createElement("span", { title: g }, /* @__PURE__ */ e.createElement(r.Badge, null, "Notes")))), /* @__PURE__ */ e.createElement(Pr, {
 		params: m,
 		values: d,
-		onChange: (e, t) => X(i.id, yt(zr(i.id), e, t)),
-		onCommit: (e) => Z(`${i.name}: ${e.toLowerCase()}`)
+		onChange: h,
+		onCommit: (e) => Q(`${i.name}: ${e.toLowerCase()}`)
 	}), p?.Panel && f && /* @__PURE__ */ e.createElement(p.Panel, {
 		id: i.id,
 		name: i.name,
 		filter: f,
 		values: d,
 		data: l?.data,
-		setData: (e) => X(i.id, bt(zr(i.id), e)),
-		commit: (e) => Z(e.replace(/^G'MIC: /, ""))
-	}), m.length === 0 && !p && /* @__PURE__ */ e.createElement("p", { style: Y }, "No settings."), i.kind === "script" && /* @__PURE__ */ e.createElement(r.Button, {
+		setData: (e) => Z(i.id, St(Qr(i.id), e)),
+		commit: (e) => Q(e.replace(/^G'MIC: /, ""))
+	}), m.length === 0 && !p && /* @__PURE__ */ e.createElement(r.Text, { tone: "muted" }, "No settings."), i.kind === "script" && /* @__PURE__ */ e.createElement(r.Button, {
 		size: "sm",
 		variant: "ghost",
-		onClick: () => nn("scripts", i.id)
-	}, "Edit script…"), l?.on && c && /* @__PURE__ */ e.createElement("p", {
+		onClick: () => an("scripts", i.id)
+	}, "Edit script…"), l?.on && c && /* @__PURE__ */ e.createElement("div", { style: {
+		display: "grid",
+		whiteSpace: "pre-wrap"
+	} }, /* @__PURE__ */ e.createElement(r.Text, {
 		role: "alert",
-		style: {
-			...Y,
-			opacity: 1,
-			whiteSpace: "pre-wrap"
-		}
-	}, c));
+		selectable: !0
+	}, c)));
 }
-function zr(e) {
-	return A(t.stores.useDevelopStore.getState().paramBag, e);
+function Qr(e) {
+	return N(t.stores.useDevelopStore.getState().paramBag, e);
 }
-function Br(t) {
-	let n = R().find((e) => e.id === t.id);
+function $r(t) {
+	let n = H().find((e) => e.id === t.id);
 	return n ? /* @__PURE__ */ e.createElement("div", {
-		style: { padding: 8 },
-		onPointerDownCapture: () => F().setState({ focus: t.id })
-	}, /* @__PURE__ */ e.createElement(Rr, { item: n })) : null;
+		style: { padding: 12 },
+		onPointerDownCapture: () => z().setState({ focus: t.id })
+	}, /* @__PURE__ */ e.createElement(Zr, { item: n })) : null;
 }
 //#endregion
 //#region src/panels.ts
-function Vr(t) {
+function ei(t) {
 	let n = /* @__PURE__ */ new Map();
 	return { sync(r, i) {
 		let a = new Set(r.map((e) => e.id));
-		for (let [e] of n) a.has(e) || (t.dock.isPanelOpen(O(e)) && t.dock.togglePanel(O(e)), t.unregisterPanel(O(e)), n.delete(e));
+		for (let [e] of n) a.has(e) || (t.dock.isPanelOpen(j(e)) && t.dock.togglePanel(j(e)), t.unregisterPanel(j(e)), n.delete(e));
 		r.forEach((r, a) => {
 			let o = n.get(r.id);
 			o !== r.name && (t.registerPanel({
-				id: O(r.id),
+				id: j(r.id),
 				title: r.name,
-				component: () => e.createElement(Br, { id: r.id }),
+				component: () => e.createElement($r, { id: r.id }),
 				order: 200 + a,
 				defaultDock: {
 					module: "develop",
 					direction: "right"
 				},
 				modules: ["develop"],
-				onReset: () => Lr(r),
-				ownsBag: [O(r.id)]
-			}), n.set(r.id, r.name), o === void 0 && i && !t.dock.isPanelOpen(O(r.id)) && t.dock.togglePanel(O(r.id)));
+				onReset: () => Xr(r),
+				ownsBag: [j(r.id)]
+			}), n.set(r.id, r.name), o === void 0 && i && !t.dock.isPanelOpen(j(r.id)) && t.dock.togglePanel(j(r.id)));
 		});
 	} };
 }
 //#endregion
 //#region src/Store.tsx
-var Hr = 150, Q = "", $ = {
-	margin: 0,
-	fontSize: 11,
-	opacity: .7
+var ti = 150, $ = "", ni = {
+	flex: 1,
+	minWidth: 0,
+	display: "flex",
+	flexWrap: "wrap",
+	alignItems: "baseline",
+	columnGap: 6
 };
-function Ur(e, t, n) {
+function ri(e, t, n) {
 	let r = (t) => e.some((e) => e.id !== n && e.kind === "script" && e.name.trim().toLowerCase() === t.toLowerCase());
 	if (!r(t)) return t;
 	for (let e = 2;; e++) if (!r(`${t} ${e}`)) return `${t} ${e}`;
 }
-function Wr(e) {
+function ii(e) {
+	let t = /* @__PURE__ */ new Map();
+	return e.map((e) => {
+		let n = JSON.stringify([
+			e.category,
+			e.name,
+			e.command
+		]), r = t.get(n) ?? 0;
+		return t.set(n, r + 1), r === 0 ? n : `${n}#${r}`;
+	});
+}
+function ai(e) {
 	return [...new Set(e.categories.map((e) => e.name.split(" › ")[0]))];
 }
-function Gr(n) {
-	let r = t.ui, i = L((e) => e.catalogue), [a, o] = e.useState(""), { category: s } = n, c = e.useMemo(() => i ? oe(i, a).filter((e) => s === Q || e.category === s || e.category.startsWith(`${s} › `)) : [], [
+function oi(n) {
+	let r = t.ui, i = V((e) => e.catalogue), [a, o] = e.useState(""), { category: s } = n, c = e.useMemo(() => i ? oe(i, a).filter((e) => s === $ || e.category === s || e.category.startsWith(`${s} › `)) : [], [
 		i,
 		a,
 		s
 	]);
 	if (!i) return null;
-	let l = (e) => n.items.find((t) => t.kind === "filter" && t.command === e.command);
+	let l = (e) => n.items.find((t) => t.kind === "filter" && ae(t, e)), u = c.slice(0, ti), d = ii(u);
 	return /* @__PURE__ */ e.createElement(r.Stack, { gap: 6 }, /* @__PURE__ */ e.createElement(r.TextInput, {
 		value: a,
-		placeholder: s === Q ? "Search filters" : `Search ${s}`,
+		placeholder: s === $ ? "Search filters" : `Search ${s}`,
 		"aria-label": "Search filters",
 		onChange: o
-	}), /* @__PURE__ */ e.createElement("p", { style: $ }, c.length === 1 ? "1 filter" : `${c.length} filters`), /* @__PURE__ */ e.createElement("div", {
+	}), /* @__PURE__ */ e.createElement(r.Text, { tone: "muted" }, c.length === 1 ? "1 filter" : `${c.length} filters`), /* @__PURE__ */ e.createElement("div", {
 		role: "list",
 		"aria-label": "Filters",
 		style: {
 			display: "grid",
 			gap: 2
 		}
-	}, c.slice(0, Hr).map((t) => {
-		let i = l(t);
+	}, u.map((t, i) => {
+		let a = l(t);
 		return /* @__PURE__ */ e.createElement("div", {
-			key: `${t.category}/${t.command}`,
+			key: d[i],
 			role: "listitem",
 			style: {
 				display: "flex",
 				alignItems: "center",
 				gap: 6
 			}
-		}, /* @__PURE__ */ e.createElement("span", {
-			style: {
-				flex: 1,
-				minWidth: 0,
-				fontSize: 12
-			},
+		}, /* @__PURE__ */ e.createElement("div", {
+			style: ni,
 			title: `${t.category} › ${t.name}`
-		}, t.name, /* @__PURE__ */ e.createElement("span", { style: {
-			...$,
-			marginLeft: 6
-		} }, t.category)), i ? /* @__PURE__ */ e.createElement(r.Button, {
+		}, /* @__PURE__ */ e.createElement(r.Text, null, t.name), /* @__PURE__ */ e.createElement(r.Text, { tone: "muted" }, t.category)), a ? /* @__PURE__ */ e.createElement(r.Button, {
 			size: "sm",
 			variant: "ghost",
 			"aria-label": `Remove ${t.name}`,
-			onClick: () => z(ht(n.items, i.id))
-		}, "Remove") : _n(t) ? /* @__PURE__ */ e.createElement(r.Button, {
+			onClick: () => U(vt(n.items, a.id))
+		}, "Remove") : Sn(t) ? /* @__PURE__ */ e.createElement(r.Button, {
 			size: "sm",
 			"aria-label": `Install ${t.name}`,
-			onClick: () => z(pt(n.items, t))
-		}, "Install") : /* @__PURE__ */ e.createElement("span", {
-			style: $,
+			onClick: () => U(gt(n.items, t))
+		}, "Install") : /* @__PURE__ */ e.createElement(r.Text, {
+			tone: "muted",
 			title: "It only works in G'MIC's own window, which Safelight doesn't open."
 		}, "Not available"));
-	})), c.length > Hr && /* @__PURE__ */ e.createElement("p", { style: $ }, c.length - Hr, " more: narrow the search."));
+	})), c.length > ti && /* @__PURE__ */ e.createElement(r.Text, { tone: "muted" }, c.length - ti, " more: narrow the search."));
 }
-function Kr(n) {
-	let r = t.ui, i = n.items.filter((e) => e.kind === "script"), a = L((e) => e.storeScript), [o, s] = e.useState(a ?? i[0]?.id ?? null);
+function si(n) {
+	let r = t.ui, i = n.items.filter((e) => e.kind === "script"), a = V((e) => e.storeScript), [o, s] = e.useState(a ?? i[0]?.id ?? null);
 	e.useEffect(() => {
 		a && s(a);
 	}, [a]);
-	let c = i.find((e) => e.id === o) ?? null, l = c ? x(c.source).filter(C).map((e) => e.name) : [], u = () => {
-		let e = mt(n.items, Ur(n.items, "New script"), st);
-		z(e), s(e[e.length - 1].id);
-	}, d = (e) => c && z(_t(n.items, c.id, e));
+	let c = i.find((e) => e.id === o) ?? null, l = c ? C(c.source).filter(T).map((e) => e.name) : [], u = () => {
+		let e = _t(n.items, ri(n.items, "New script"), ut);
+		U(e), s(e[e.length - 1].id);
+	}, d = (e) => c && U(bt(n.items, c.id, e));
 	return /* @__PURE__ */ e.createElement(r.Stack, { gap: 8 }, /* @__PURE__ */ e.createElement(r.Row, { gap: 6 }, i.length > 0 && /* @__PURE__ */ e.createElement(r.Select, {
 		ariaLabel: "Script",
 		value: c?.id ?? "",
@@ -2915,60 +3070,64 @@ function Kr(n) {
 		onChange: s
 	}), /* @__PURE__ */ e.createElement(r.Button, {
 		size: "sm",
+		title: "A script is G'MIC words run on the photo, each a Develop panel of its own. #@gui lines give it settings, which reach it as $1, $2 and on.",
 		onClick: u
 	}, "New script"), c && /* @__PURE__ */ e.createElement(r.Button, {
 		size: "sm",
 		variant: "ghost",
-		onClick: () => z(ht(n.items, c.id))
-	}, "Delete")), !c && /* @__PURE__ */ e.createElement("p", { style: $ }, "A script is G'MIC words run on the photo, each script a Develop panel of its own. #@gui lines give it settings, as G'MIC-Qt's filters have; they reach it as $1, $2 and on."), c && /* @__PURE__ */ e.createElement(e.Fragment, null, /* @__PURE__ */ e.createElement(r.Field, { label: "Name" }, /* @__PURE__ */ e.createElement(r.TextInput, {
+		onClick: () => U(vt(n.items, c.id))
+	}, "Delete")), c && /* @__PURE__ */ e.createElement(e.Fragment, null, /* @__PURE__ */ e.createElement(r.Field, { label: "Name" }, /* @__PURE__ */ e.createElement(r.TextInput, {
 		"aria-label": "Script name",
 		value: c.name,
 		onChange: (e) => d({ name: e }),
-		onBlur: () => d({ name: Ur(n.items, c.name.trim() || "Script", c.id) })
+		onBlur: () => d({ name: ri(n.items, c.name.trim() || "Script", c.id) })
 	})), /* @__PURE__ */ e.createElement(r.TextArea, {
 		mono: !0,
 		rows: 20,
 		"aria-label": "Script source",
+		title: "Changes show in Develop as you type.",
 		spellCheck: !1,
 		value: c.source,
 		onChange: (e) => d({ source: e })
-	}), /* @__PURE__ */ e.createElement("p", { style: $ }, l.length > 0 ? `Settings: ${l.join(", ")}.` : "No settings.", " Changes show in Develop as you type.")));
+	}), /* @__PURE__ */ e.createElement(r.Text, { tone: "muted" }, l.length > 0 ? `Settings: ${l.join(", ")}.` : "No settings.")));
 }
-var qr = {
+var ci = {
 	display: "flex",
 	alignItems: "center",
 	gap: 6,
 	padding: "2px 0"
-}, Jr = {
+}, li = {
 	cursor: "grab",
 	touchAction: "none",
 	padding: "0 4px",
 	opacity: .6,
 	userSelect: "none"
 };
-function Yr(n) {
-	let r = t.ui, i = e.useRef(null), [a, o] = e.useState(null), s = (e, t) => z(gt(n.items, e, t)), c = (e) => {
+function ui(n) {
+	let r = t.ui, i = e.useRef(null), [a, o] = e.useState(null), s = (e, t) => U(yt(n.items, e, t)), c = (e) => {
 		let t = [...i.current?.querySelectorAll("[data-row]") ?? []], n = t.findIndex((t) => {
 			let n = t.getBoundingClientRect();
 			return e < n.top + n.height / 2;
 		});
 		return n < 0 ? t.length - 1 : n;
 	};
-	return n.items.length === 0 ? /* @__PURE__ */ e.createElement("p", { style: $ }, "Nothing installed yet. Install filters, or write a script, and each becomes a Develop panel.") : /* @__PURE__ */ e.createElement(r.Stack, { gap: 6 }, /* @__PURE__ */ e.createElement("p", { style: $ }, "They apply in this order, top first. Drag to reorder."), /* @__PURE__ */ e.createElement("div", {
+	return n.items.length === 0 ? /* @__PURE__ */ e.createElement(r.Stack, { gap: 6 }, /* @__PURE__ */ e.createElement(r.Text, { tone: "muted" }, "Nothing installed yet. Install filters, or write a script, and each becomes a Develop panel.")) : /* @__PURE__ */ e.createElement(r.Stack, { gap: 6 }, /* @__PURE__ */ e.createElement("div", {
 		ref: i,
 		role: "list",
-		"aria-label": "Installed"
+		"aria-label": "Installed",
+		title: "They apply in this order, top first."
 	}, n.items.map((t, i) => /* @__PURE__ */ e.createElement("div", {
 		key: t.id,
 		"data-row": !0,
 		role: "listitem",
 		style: {
-			...qr,
+			...ci,
 			opacity: a?.id === t.id ? .5 : 1
 		}
 	}, /* @__PURE__ */ e.createElement("span", {
 		"aria-hidden": !0,
-		style: Jr,
+		title: "Drag to reorder",
+		style: li,
 		onPointerDown: (e) => {
 			e.currentTarget.setPointerCapture(e.pointerId), o({
 				id: t.id,
@@ -2983,14 +3142,7 @@ function Yr(n) {
 			a?.id === t.id && a.to !== i && s(t.id, a.to > i ? a.to - 1 : a.to), o(null);
 		},
 		onPointerCancel: () => o(null)
-	}, "⠿"), /* @__PURE__ */ e.createElement("span", { style: {
-		flex: 1,
-		minWidth: 0,
-		fontSize: 12
-	} }, t.name, t.kind === "script" && /* @__PURE__ */ e.createElement("span", { style: {
-		...$,
-		marginLeft: 6
-	} }, "script")), /* @__PURE__ */ e.createElement(r.Button, {
+	}, "⠿"), /* @__PURE__ */ e.createElement("div", { style: ni }, /* @__PURE__ */ e.createElement(r.Text, null, t.name), t.kind === "script" && /* @__PURE__ */ e.createElement(r.Badge, null, "script")), /* @__PURE__ */ e.createElement(r.Button, {
 		size: "sm",
 		variant: "ghost",
 		"aria-label": `Move ${t.name} up`,
@@ -3006,21 +3158,21 @@ function Yr(n) {
 		size: "sm",
 		variant: "ghost",
 		"aria-label": `Remove ${t.name}`,
-		onClick: () => z(ht(n.items, t.id))
+		onClick: () => U(vt(n.items, t.id))
 	}, "Remove")))));
 }
-function Xr(n) {
-	let r = t.ui, i = L((e) => e.catalogue), a = L((e) => e.problem), o = L((e) => e.loading);
-	return e.useEffect(en, []), o ? /* @__PURE__ */ e.createElement(r.ProgressBar, {
+function di(n) {
+	let r = t.ui, i = V((e) => e.catalogue), a = V((e) => e.problem), o = V((e) => e.loading);
+	return e.useEffect(nn, []), o ? /* @__PURE__ */ e.createElement(r.ProgressBar, {
 		indeterminate: !0,
 		label: "Reading G'MIC's filters…"
-	}) : a || !i ? /* @__PURE__ */ e.createElement(r.Stack, { gap: 6 }, /* @__PURE__ */ e.createElement("p", { style: $ }, a?.needsUpdate ? "G'MIC's filter list comes with its update, which hasn't been downloaded yet." : a?.text ?? ""), /* @__PURE__ */ e.createElement(r.Row, { gap: 6 }, /* @__PURE__ */ e.createElement(r.Button, {
+	}) : a || !i ? /* @__PURE__ */ e.createElement(r.Stack, { gap: 6 }, /* @__PURE__ */ e.createElement(r.Text, { tone: "muted" }, a?.needsUpdate ? "G'MIC's filter list comes with its update, which hasn't been downloaded yet." : a?.text ?? ""), /* @__PURE__ */ e.createElement(r.Row, { gap: 6 }, /* @__PURE__ */ e.createElement(r.Button, {
 		size: "sm",
 		variant: a?.needsUpdate ? "primary" : void 0,
-		onClick: () => void I(n.deps, a?.needsUpdate === !0)
+		onClick: () => void B(n.deps, a?.needsUpdate === !0)
 	}, a?.needsUpdate ? "Download filters" : "Try again"))) : null;
 }
-var Zr = {
+var fi = {
 	width: 190,
 	flex: "none",
 	display: "grid",
@@ -3028,44 +3180,51 @@ var Zr = {
 	gap: 2,
 	paddingRight: 12,
 	overflowY: "auto"
-}, Qr = { paddingLeft: 18 };
-function $r(n) {
-	let r = t.ui, i = L((e) => e.catalogue), a = (e) => F().setState({
+}, pi = {
+	justifyContent: "flex-start",
+	textAlign: "left"
+}, mi = {
+	...pi,
+	paddingLeft: 18
+};
+function hi(n) {
+	let r = t.ui, i = V((e) => e.catalogue), a = (e) => z().setState({
 		storeTab: e,
 		storeScript: null
 	}), o = (t, i) => /* @__PURE__ */ e.createElement(r.Button, {
 		size: "sm",
 		variant: "ghost",
 		full: !0,
+		style: pi,
 		role: "tab",
 		"aria-selected": n.tab === t,
-		active: n.tab === t && (t !== "filters" || n.category === Q),
+		active: n.tab === t && (t !== "filters" || n.category === $),
 		onClick: () => {
-			a(t), t === "filters" && n.onCategory(Q);
+			a(t), t === "filters" && n.onCategory($);
 		}
 	}, i);
 	return /* @__PURE__ */ e.createElement("div", {
 		role: "tablist",
 		"aria-orientation": "vertical",
-		style: Zr
-	}, o("filters", "Filters"), n.tab === "filters" && i && Wr(i).map((t) => /* @__PURE__ */ e.createElement(r.Button, {
+		style: fi
+	}, o("filters", "Filters"), n.tab === "filters" && i && ai(i).map((t) => /* @__PURE__ */ e.createElement(r.Button, {
 		key: t,
 		size: "sm",
 		variant: "ghost",
 		full: !0,
 		active: n.category === t,
-		style: Qr,
+		style: mi,
 		onClick: () => n.onCategory(t)
 	}, t)), o("scripts", "Scripts"), o("installed", `Installed (${n.installed})`));
 }
-function ei(n) {
-	let r = t.ui, i = R(), a = L((e) => e.storeTab), [o, s] = e.useState(Q), { program: c, version: l, refresh: u } = or(n.deps);
+function gi(n) {
+	let r = t.ui, i = H(), a = V((e) => e.storeTab), [o, s] = e.useState($), { program: c, version: l, refresh: u } = hr(n.deps);
 	return c === void 0 ? null : c ? /* @__PURE__ */ e.createElement("div", { style: {
 		display: "flex",
 		flex: 1,
 		minHeight: 0,
 		padding: 16
-	} }, /* @__PURE__ */ e.createElement($r, {
+	} }, /* @__PURE__ */ e.createElement(hi, {
 		tab: a,
 		category: o,
 		installed: i.length,
@@ -3075,55 +3234,55 @@ function ei(n) {
 		minWidth: 0,
 		overflowY: "auto",
 		paddingRight: 4
-	} }, a === "filters" && /* @__PURE__ */ e.createElement(r.Stack, { gap: 6 }, /* @__PURE__ */ e.createElement(Xr, { deps: n.deps }), /* @__PURE__ */ e.createElement(Gr, {
+	} }, a === "filters" && /* @__PURE__ */ e.createElement(r.Stack, { gap: 6 }, /* @__PURE__ */ e.createElement(di, { deps: n.deps }), /* @__PURE__ */ e.createElement(oi, {
 		items: i,
 		category: o
-	})), a === "scripts" && /* @__PURE__ */ e.createElement(Kr, { items: i }), a === "installed" && /* @__PURE__ */ e.createElement(Yr, { items: i }))) : /* @__PURE__ */ e.createElement("div", { style: {
+	})), a === "scripts" && /* @__PURE__ */ e.createElement(si, { items: i }), a === "installed" && /* @__PURE__ */ e.createElement(ui, { items: i }))) : /* @__PURE__ */ e.createElement("div", { style: {
 		maxWidth: 560,
 		padding: 16
-	} }, /* @__PURE__ */ e.createElement(sr, {
+	} }, /* @__PURE__ */ e.createElement(gr, {
 		deps: n.deps,
 		program: null,
 		version: l,
 		onChange: () => {
-			u(), I(n.deps);
+			u(), B(n.deps);
 		}
 	}));
 }
 //#endregion
 //#region src/index.tsx
-var ti = "gmic.store-button", ni = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\"><path fill=\"black\" d=\"M3 2h10a1 1 0 0 1 1 1v3h-1.5V3.5h-9v9h9V10H8V8.5h6V13a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1Z\"/><circle cx=\"8\" cy=\"8\" r=\"1.6\" fill=\"black\"/></svg>";
-function ri(e) {
+var _i = "gmic.store-button", vi = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\"><path fill=\"black\" d=\"M3 2h10a1 1 0 0 1 1 1v3h-1.5V3.5h-9v9h9V10H8V8.5h6V13a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1Z\"/><circle cx=\"8\" cy=\"8\" r=\"1.6\" fill=\"black\"/></svg>";
+function yi(e) {
 	return {
-		engine: Le(e.programs),
-		scripts: () => k(e.settings).filter((e) => e.kind === "script"),
-		render: (t, n) => Zn(e, t, {
-			longEdge: Yn(e.settings),
+		engine: Be(e.programs),
+		scripts: () => M(e.settings).filter((e) => e.kind === "script"),
+		render: (t, n) => or(e, t, {
+			longEdge: ir(e.settings),
 			bits: 16,
 			signal: n
 		}),
 		displayName: (t) => e.catalog.photoDisplayName(t)
 	};
 }
-function ii(e) {
-	let t = at(e.settings);
+function bi(e) {
+	let t = ct(e.settings);
 	if (t.length === 0) return;
-	let n = k(e.settings);
-	for (let e of t) n = mt(n, e.name, e.source);
-	dt(e.settings, n), e.settings.set(rt, null);
+	let n = M(e.settings);
+	for (let e of t) n = _t(n, e.name, e.source);
+	mt(e.settings, n), e.settings.set(ot, null);
 }
-function ai(t) {
-	n(t), ii(t);
-	let r = ri(t);
-	$t(r), t.registerProcessingStage(Nn()), t.registerExportProcessor(qn({
-		installed: () => k(t.settings),
+function xi(t) {
+	n(t), bi(t);
+	let r = yi(t);
+	tn(r), t.registerProcessingStage(Bn()), t.registerExportProcessor(nr({
+		installed: () => M(t.settings),
 		editState: (e) => t.catalog.getEditState(e),
 		catalogue: () => r.engine.catalogue(),
 		runStack: (e, t, n) => r.engine.runStack(e, t, n)
-	})), t.commands.register(jn(r)), t.registerSettings({
+	})), t.commands.register(Rn(r)), t.registerSettings({
 		title: "G'MIC",
 		fields: [],
-		component: () => /* @__PURE__ */ e.createElement(gr, { deps: r }),
+		component: () => /* @__PURE__ */ e.createElement(wr, { deps: r }),
 		keywords: [
 			"gmic",
 			"g'mic",
@@ -3131,26 +3290,26 @@ function ai(t) {
 			"scripts"
 		]
 	}), t.registerWindow({
-		id: Xt,
+		id: Qt,
 		title: "G'MIC store",
-		component: () => /* @__PURE__ */ e.createElement(ei, { deps: r }),
+		component: () => /* @__PURE__ */ e.createElement(gi, { deps: r }),
 		maximizable: !0
 	}), t.registerTopBarButton({
-		id: ti,
+		id: _i,
 		label: "G'MIC store",
-		svg: ni,
-		onClick: () => t.windows.toggle(Xt)
+		svg: vi,
+		onClick: () => t.windows.toggle(Qt)
 	}), t.registerSlot({
 		id: "gmic.canvas",
 		slot: "develop-canvas-overlay",
-		component: () => /* @__PURE__ */ e.createElement(Tr, { deps: r })
+		component: () => /* @__PURE__ */ e.createElement(Ur, { deps: r })
 	});
-	let i = Vr(t);
-	i.sync(k(t.settings), !1), t.settings.onChange((e) => {
-		e === "installed" && i.sync(k(t.settings), !0);
+	let i = ei(t);
+	i.sync(M(t.settings), !1), t.settings.onChange((e) => {
+		e === "installed" && i.sync(M(t.settings), !0);
 	});
 }
 //#endregion
-export { ni as ICON, ti as STORE_BUTTON, ai as activate, ri as createDeps };
+export { vi as ICON, _i as STORE_BUTTON, xi as activate, yi as createDeps };
 
 //# sourceMappingURL=index.js.map

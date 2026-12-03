@@ -75,9 +75,15 @@ describe("warp", () => {
 
 describe("colorize", () => {
   it("passes the input type and each point's position and colour", () => {
-    const job = colorizeJob({ "Input Type": 1 }, { points: [[10, 20, 255, 0, 0], [5, 5]] });
+    const job = colorizeJob({ "Input Type": 1 }, { points: [[10, 20, 255, 0, 0], [5, 5], [30, 40, 0, 128, 255]] });
     if (job.kind !== "script") throw new Error("script expected");
-    expect(job.source).toContain('_sl_colorize 1,"\\"10,20,255,0,0\\""');
+    expect(job.source).toContain('_sl_colorize 1,"\\"10,20,255,0,0,30,40,0,128,255\\""');
     expect(readPoints({ points: [[10, 20, 255, 0, 0], [5, 5]] }, 5)).toEqual([[10, 20, 255, 0, 0]]);
+  });
+
+  it("passes a lone colour twice: G'MIC's point cloud reads a one-point list as no points", () => {
+    const job = colorizeJob({ "Input Type": 0 }, { points: [[10, 20, 255, 0, 0]] });
+    if (job.kind !== "script") throw new Error("script expected");
+    expect(job.source).toContain('_sl_colorize 0,"\\"10,20,255,0,0,10,20,255,0,0\\""');
   });
 });

@@ -26,6 +26,10 @@ export interface PreviewRequest {
   area: Area;
   /** The longest edge G'MIC is given, in pixels. */
   maxEdge: number;
+  /** A step's result depends on the whole photo: zoomed in, G'MIC is given
+   *  the whole frame, and the view shows the change it made over the live
+   *  colour, so the view keeps its own detail. */
+  whole?: boolean;
 }
 
 /** The view's colour, RGBA floats 0–1, display-encoded, and where it is. */
@@ -49,6 +53,8 @@ export interface PreviewStatus {
 
 export interface PreviewIO {
   capture(maxEdge: number): Promise<Captured | null>;
+  /** The whole frame, however the view is zoomed. */
+  captureWhole(): Promise<Captured | null>;
   /** The stack run on `input` (0–255), points moved by `map`. */
   run(input: Planar, stack: Stack, map: PointMap): Promise<Planar>;
   /** New pictures for the stage, filed as `variant`: G'MIC's result and the
@@ -88,9 +94,16 @@ export function textureEdge(aspect: number, limit: number = CORE_LIMITS.texture)
   return edge;
 }
 
+const showsAll = ([x, y, w, h]: Area) => x <= 1e-3 && y <= 1e-3 && x + w >= 1 - 1e-3 && y + h >= 1 - 1e-3;
+
+/** Zoomed in on a step that needs the whole photo: G'MIC runs on the whole
+ *  frame, so a pan needs no new run. */
+const wholeFrame = (request: PreviewRequest) => request.whole === true && !showsAll(request.area);
+
 /** The key of what a preview depends on. */
 function keyOf(request: PreviewRequest): string {
-  return JSON.stringify([enabledSteps(request.stack), request.frame, request.upstream, request.area, request.maxEdge]);
+  const area = wholeFrame(request) ? "whole" : request.area;
+  return JSON.stringify([enabledSteps(request.stack), request.frame, request.upstream, area, request.maxEdge]);
 }
 
 /** Points from % of the frame to % of `area`. */
@@ -132,6 +145,9 @@ interface Result {
   area: Area;
   place: Area;
   sameSize: boolean;
+  /** Made from the whole frame for a zoomed view: shown as its change over
+   *  the live colour. */
+  overlaid: boolean;
   variant: string;
   bytes: number;
 }
@@ -152,6 +168,8 @@ export class PreviewController {
   private generation = 0;
   private stopped = false;
   private drawn = "";
+  /** An error is showing: a result shown from those kept clears it. */
+  private failed = false;
 
   constructor(
     private readonly io: PreviewIO,
@@ -183,7 +201,13 @@ export class PreviewController {
   private show(result: Result): void {
     this.kept = [...this.kept.filter((r) => r !== result), result];
     this.shown = result;
-    this.view(MODE_EXACT, result);
+    this.view(result.overlaid ? MODE_APPROX : MODE_EXACT, result);
+    if (this.failed) this.status({ busy: false, error: null });
+  }
+
+  private status(status: PreviewStatus): void {
+    this.failed = status.error !== null;
+    this.io.status(status);
   }
 
   /** Lets go of the oldest results until `bytes` more fit what core holds. */
@@ -209,7 +233,7 @@ export class PreviewController {
       this.clearTimer();
       this.generation++;
       this.hide();
-      this.io.status({ busy: false, error: null });
+      this.status({ busy: false, error: null });
       return;
     }
     this.request = request;
@@ -257,12 +281,13 @@ export class PreviewController {
     if (made) return this.show(made);
     this.running = true;
     const generation = this.generation;
-    this.io.status({ busy: true, error: null });
+    this.status({ busy: true, error: null });
     try {
-      const input = await this.io.capture(request.maxEdge);
+      const whole = wholeFrame(request);
+      const input = whole ? await this.io.captureWhole() : await this.io.capture(request.maxEdge);
       if (generation !== this.generation) return;
       if (!input) {
-        this.io.status({ busy: false, error: null });
+        this.status({ busy: false, error: null });
         return;
       }
       const result = await this.io.run(fromRgba(input.rgba, input.width, input.height, 255), request.stack, windowMap(input.area));
@@ -279,17 +304,17 @@ export class PreviewController {
       const picture = composite(result, input);
       this.makeRoom(bytes);
       this.io.upload(variant, picture, { rgba: input.rgba, width: input.width, height: input.height });
-      const fresh: Result = { key, frame: request.frame, upstream: request.upstream, area: input.area, place, sameSize, variant, bytes };
+      const fresh: Result = { key, frame: request.frame, upstream: request.upstream, area: input.area, place, sameSize, overlaid: whole && sameSize, variant, bytes };
       this.keep(fresh);
       this.shown = fresh;
       const current = this.request;
       const stale = current !== null && (current.held || (keyOf(current) !== key && current.upstream !== request.upstream)) && sameSize;
-      this.view(stale ? MODE_APPROX : MODE_EXACT, fresh);
-      this.io.status({ busy: false, error: null });
+      this.view(stale || fresh.overlaid ? MODE_APPROX : MODE_EXACT, fresh);
+      this.status({ busy: false, error: null });
     } catch (e) {
       if (generation !== this.generation) return;
       this.hide();
-      this.io.status({ busy: false, error: message(e) });
+      this.status({ busy: false, error: message(e) });
     } finally {
       this.running = false;
       const current = this.request;

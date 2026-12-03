@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { NeedsUpdateError, NotSetUpError, createEngine, gmicError, pngBitDepth, type Programs } from "../src/gmic/engine";
 import type { KeptProgram, ProgramRunOptions, ProgramRunResult } from "../src/safelight";
 import { decodeCimg, encodeCimg } from "../src/gmic/cimg";
-import { stackArgs } from "../src/gmic/script";
+import { stackArgs, type Job } from "../src/gmic/script";
 
 const PROGRAM: KeptProgram = { token: "t1", path: "C:\\gmic\\gmic.exe", name: "gmic.exe" };
 const fixture = readFileSync(join(__dirname, "fixtures", "filters.gmic"), "utf8");
@@ -159,6 +159,25 @@ describe("runStack", () => {
     expect(file).toContain("_host=safelight");
     expect(file).toContain("_sl_step_1 :\n  blur 1");
     expect(result).toEqual({ width: 1, height: 1, channels: 3, data: new Float32Array([255, 0, 127.5]) });
+  });
+
+  it("places an error in a script at the script's own line, by its panel's name", async () => {
+    const stderr = (line: number, path: string) => `[gmic] *** Error in ./_safelight_stack/${path}/ (file 'job.gmic', line #${line}) *** Unknown command or filename 'nonsense'.\n`;
+    const jobs: Job[] = [
+      { kind: "line", line: "blur 1", name: "Blur" },
+      { kind: "script", source: "#@gui : A = float(1,0,2)\nblur $1\nnonsense", args: "1", name: "Glow", own: true },
+      { kind: "script", source: "foo :\n  nonsense\nmain :\n  foo", args: "", name: "Defs", own: true },
+    ];
+    const input = { width: 1, height: 1, channels: 3, data: new Float32Array(3) };
+    const run = async (line: number, path: string) => {
+      const { programs, calls } = fakePrograms(() => ({ exitCode: 127, stderr: stderr(line, path) }));
+      const error = await createEngine(programs).runStack(input, jobs).catch((e: Error) => e);
+      return { message: (error as Error).message, file: dec(calls[0].options.files!["job.gmic"]).split("\n") };
+    };
+    const { file } = await run(1, "_sl_step_2");
+    expect((await run(file.indexOf("  nonsense") + 1, "_sl_step_2")).message).toBe("G'MIC: *** Error in Glow, line 3 *** Unknown command or filename 'nonsense'.");
+    expect((await run(file.lastIndexOf("  nonsense") + 1, "_sl_main_3/foo")).message).toBe("G'MIC: *** Error in Defs, line 2 *** Unknown command or filename 'nonsense'.");
+    expect((await run(file.indexOf("  blur 1") + 1, "_sl_step_1")).message).toBe("G'MIC: *** Error in Blur *** Unknown command or filename 'nonsense'.");
   });
 
   it("says so when G'MIC leaves nothing", async () => {

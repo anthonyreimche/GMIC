@@ -1,19 +1,27 @@
 // Turning a filter or a script, with its settings, into a job for G'MIC.
 
-import type { Catalogue, Filter } from "./gmic/catalogue";
-import { filterByCommand, findFilter } from "./gmic/catalogue";
-import { argList, defaultsOf, isSettable, valuesFromAssignments, type Param, type ParamValue, type ParamValues, type SettableParam } from "./gmic/params";
+import type { Catalogue, Filter, SettingsFile } from "./gmic/catalogue";
+import { filterOf, findFilter } from "./gmic/catalogue";
+import { argList, argSlots, defaultsOf, isSettable, valuesFromAssignments, type Param, type ParamValue, type ParamValues, type SettableParam } from "./gmic/params";
 import { scriptParams, type Job } from "./gmic/script";
 import { findScript, type Script } from "./scripts";
 import { enabledSteps, type Item, type Stack } from "./stack";
 import { editorFor } from "./interactive";
 
 export function filterJob(filter: Filter, values: ParamValues, command = filter.command): Job {
-  const args = argList(filter.params, values);
-  return { kind: "line", line: args ? `${command} ${args}` : command };
+  const slots = argSlots(filter.params, values);
+  const line = slots.length > 0 ? `${command} ${slots.join(",")}` : command;
+  const file = filter.settingsFile;
+  if (!file) return { kind: "line", line };
+  return { kind: "line", line: `${settingsLine(file, slots.slice(0, -2))}\n${line}` };
 }
 
-
+/** Stands in for a settings file G'MIC-Qt's preview would have written: the
+ *  reader then makes the empty file with `row` filled from `slots`, as the
+ *  preview command fills it. Each step that reads the file sets it again. */
+function settingsLine(file: SettingsFile, slots: readonly string[]): string {
+  return `m "${file.reader} : ${file.empty} sh. ${file.row},${file.row},0,0 f. ${slots.join(",")} rm."`;
+}
 
 export function scriptJob(source: string, values: ParamValues): Job {
   return { kind: "script", source, args: argList(scriptParams(source), values) };
@@ -38,7 +46,7 @@ export function namedScriptJob(scripts: readonly Script[], name: string | null, 
 /** A step's settings: its filter's, from the list, or its script's own. */
 export function stepParams(step: Item, catalogue: Catalogue | null): Param[] {
   if (step.kind === "script") return scriptParams(step.source);
-  return (catalogue && filterByCommand(catalogue, step.command)?.params) || [];
+  return (catalogue && filterOf(catalogue, step)?.params) || [];
 }
 
 const isNumbers = (v: unknown, length?: number): v is number[] =>
@@ -84,17 +92,29 @@ export function stepJobs(stack: Stack, catalogue: Catalogue | null, map?: PointM
   return enabledSteps(stack).map((step) => {
     if (step.kind === "script") {
       const params = scriptParams(step.source);
-      return { kind: "script", source: step.source, args: argList(params, mapPoints(params, stepValues(params, step.values), map)) };
+      return { kind: "script", source: step.source, args: argList(params, mapPoints(params, stepValues(params, step.values), map)), name: step.name, own: true };
     }
     if (!catalogue) throw new Error("G'MIC's filter list isn't loaded.");
-    const filter = filterByCommand(catalogue, step.command);
+    const filter = filterOf(catalogue, step);
     if (!filter) throw new Error(`This G'MIC has no "${step.name}" filter. Update G'MIC's filters in Preferences.`);
     const values = stepValues(filter.params, step.values);
     if (filter.interactive) {
       const editor = editorFor(filter.command);
       if (!editor) throw new Error(`"${filter.name}" only works in G'MIC's own window, which Safelight doesn't open.`);
-      return editor.job(filter, values, step.data, map);
+      return { ...editor.job(filter, values, step.data, map), name: step.name };
     }
-    return filterJob(filter, mapPoints(filter.params, values, map));
+    return { ...filterJob(filter, mapPoints(filter.params, values, map)), name: step.name };
+  });
+}
+
+/** Whether an enabled step's preview needs the whole photo, not only the
+ *  part a zoomed view shows: its editor says so (Colorize, whose colours
+ *  fill regions reaching past the view). */
+export function needsWholePhoto(stack: Stack, catalogue: Catalogue | null): boolean {
+  if (!catalogue) return false;
+  return enabledSteps(stack).some((step) => {
+    if (step.kind !== "filter") return false;
+    const filter = filterOf(catalogue, step);
+    return filter?.interactive === true && editorFor(filter.command)?.previewScale === "whole";
   });
 }

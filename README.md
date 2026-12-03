@@ -4,7 +4,7 @@ Brings [G'MIC](https://gmic.eu)'s filters, and G'MIC scripts you write, into Dev
 
 G'MIC itself is a separate program, the command-line `gmic` from gmic.eu: this extension runs it. The store walks you through getting it.
 
-Needs Safelight 3.2.6.
+Needs Safelight 3.2.9.
 
 ## Set up
 
