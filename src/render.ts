@@ -23,25 +23,14 @@ export function setRenderSize(settings: Settings, value: string): void {
 
 export const PREVIEW_SIZE = 1024;
 
-/** `work`, or an AbortError as soon as `signal` fires. Core's render checks its
- *  signal only between photos, so a one-photo render would otherwise hold a
- *  stop until it ends; the abandoned render finishes unseen. */
-function untilStopped<T>(work: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
-  if (!signal) return work;
-  return new Promise<T>((resolve, reject) => {
-    const stop = () => reject(new DOMException("Stopped", "AbortError"));
-    work.then(resolve, reject).finally(() => signal.removeEventListener("abort", stop));
-    if (signal.aborted) stop();
-    else signal.addEventListener("abort", stop, { once: true });
-  });
-}
-
+/** The photo's render as PNG bytes. Core stops it partway through the photo
+ *  when `signal` fires and resolves without it. */
 export async function renderPng(
   api: { export: Pick<SafelightAPI["export"], "renderPhotos"> },
   photo: CatalogPhoto,
   options: { longEdge: number | null; bits: 8 | 16; signal?: AbortSignal },
 ): Promise<Uint8Array> {
-  const rendering = api.export.renderPhotos(
+  const [rendered] = await api.export.renderPhotos(
     [photo],
     {
       format: "image/png",
@@ -54,7 +43,7 @@ export async function renderPng(
     undefined,
     { processors: false, signal: options.signal },
   );
-  const [rendered] = await untilStopped(rendering, options.signal);
+  if (options.signal?.aborted) throw new DOMException("Stopped", "AbortError");
   if (!rendered?.blob) throw new Error("Safelight couldn't render the photo.");
   return new Uint8Array(await rendered.blob.arrayBuffer());
 }
