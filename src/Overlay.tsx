@@ -15,7 +15,7 @@ import { snapPercent } from "./ParamControls";
 import { MODE_OFF, qualified, texture } from "./stage";
 import { STAGE_ID, itemKey, photoSteps, readState, statePatch, withData, withValue, type Item } from "./stack";
 import { editorFor } from "./interactive";
-import { handleStyle, percentAt } from "./interactive/handles";
+import { percentAt } from "./interactive/handles";
 import { ensureCatalogue, shared, useInstalled, useShared } from "./state";
 import type { CanvasTool, DevelopOverlayState, DevelopParams, OverlayRect } from "./safelight";
 
@@ -159,35 +159,39 @@ function Handles(props: { item: Item; image: OverlayRect }) {
     api.stores.useDevelopStore.getState().setDynParams(statePatch(props.item.id, withValue(now, name, at.map(snapPercent))));
   };
 
+  const { HandleDot } = api.develop;
+
   return (
     <div ref={root} style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
-      {points.map((p) => {
-        if (p.kind !== "point") return null;
-        const [x, y] = values[p.name] as number[];
-        return (
-          <div
-            key={p.name}
-            role="slider"
-            aria-label={`${props.item.name}: ${p.name}`}
-            aria-valuetext={`${Math.round(x)} %, ${Math.round(y)} %`}
-            title={p.name}
-            style={{ ...handleStyle(14), background: "rgba(255,255,255,0.15)", left: props.image.x + (x / 100) * props.image.w, top: props.image.y + (y / 100) * props.image.h }}
-            onPointerDown={(e) => {
-              e.stopPropagation();
-              e.currentTarget.setPointerCapture(e.pointerId);
-              setDragging(p.name);
-            }}
-            onPointerMove={(e) => dragging === p.name && set(p.name, e)}
-            onPointerUp={(e) => {
-              if (dragging !== p.name) return;
-              set(p.name, e);
-              setDragging(null);
-              void api.stores.useDevelopStore.getState().commitEdit(`G'MIC: ${props.item.name}: ${p.name.toLowerCase()}`);
-            }}
-            onPointerCancel={() => setDragging(null)}
-          />
-        );
-      })}
+      <svg style={{ position: "absolute", inset: 0, width: "100%", height: "100%", overflow: "visible", pointerEvents: "none" }}>
+        {points.map((p) => {
+          const [x, y] = values[p.name] as number[];
+          return (
+            <HandleDot
+              key={p.name}
+              at={{ x: props.image.x + (x / 100) * props.image.w, y: props.image.y + (y / 100) * props.image.h }}
+              hot={dragging === p.name}
+              label={`${props.item.name}: ${p.name}`}
+              role="slider"
+              valueText={`${Math.round(x)} %, ${Math.round(y)} %`}
+              title={p.name}
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                e.currentTarget.setPointerCapture(e.pointerId);
+                setDragging(p.name);
+              }}
+              onPointerMove={(e) => dragging === p.name && set(p.name, e)}
+              onPointerUp={(e) => {
+                if (dragging !== p.name) return;
+                set(p.name, e);
+                setDragging(null);
+                void api.stores.useDevelopStore.getState().commitEdit(`G'MIC: ${props.item.name}: ${p.name.toLowerCase()}`);
+              }}
+              onPointerCancel={() => setDragging(null)}
+            />
+          );
+        })}
+      </svg>
     </div>
   );
 }

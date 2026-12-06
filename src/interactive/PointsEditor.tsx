@@ -1,13 +1,14 @@
 // Points drawn on the photo for Warp (keypoints: press on what to move, drag
 // it where it goes) and Colorize (colour points). In the panel, a switch to
-// place them and the list; over the photo, the points as handles, and while
+// place them and the list; over the photo, the points as core's handles (a
+// colour point showing its colour, a keypoint's shift dashed), and while
 // placing, a layer that takes presses (placing holds the canvas as a tool; see
 // Overlay). Double-click a point to remove it.
 
 import { React, api } from "../rt";
 import { shared, useShared } from "../state";
 import type { CanvasEditorProps, EditorProps } from "./editors";
-import { handleStyle, percentAt } from "./handles";
+import { percentAt } from "./handles";
 import { COLOUR_SIZE, WARP_SIZE, readPoints } from "./models";
 import { OWN_EFFECT_LEFT_OUT, useHsl } from "../colour";
 
@@ -115,8 +116,9 @@ export function pointsCanvas(kind: PointsKind) {
     const noun = kind === "warp" ? "keypoint" : "colour";
 
     const percent = (e: React.PointerEvent): [number, number] => percentAt(root.current!, e, image, WITHIN_PHOTO);
-    const screen = (x: number, y: number) => ({ left: image.x + (x / 100) * image.w, top: image.y + (y / 100) * image.h });
+    const screen = (x: number, y: number) => ({ x: image.x + (x / 100) * image.w, y: image.y + (y / 100) * image.h });
     const moveTo = (i: number, at: [number, number]) => write(points.map((p, j) => (j === i ? [...at, ...p.slice(2)] : p)));
+    const { HandleDot, HandleLine } = api.develop;
     const drag = {
       onPointerMove: (e: React.PointerEvent) => {
         if (dragging === null) return;
@@ -148,36 +150,33 @@ export function pointsCanvas(kind: PointsKind) {
             {...drag}
           />
         )}
-        {kind === "warp" && (
-          <svg style={{ position: "absolute", inset: 0, width: "100%", height: "100%", overflow: "visible", pointerEvents: "none" }}>
-            {points.map(([dx, dy, sx, sy], i) => {
-              const a = screen(sx, sy);
-              const b = screen(dx, dy);
-              return <line key={i} x1={a.left} y1={a.top} x2={b.left} y2={b.top} stroke="white" strokeWidth={1.5} strokeDasharray="3 2" />;
-            })}
-          </svg>
-        )}
-        {points.map((p, i) => (
-          <div
-            key={i}
-            role="slider"
-            aria-label={`${props.name}: ${noun} ${i + 1}`}
-            aria-valuetext={`${Math.round(p[0])} %, ${Math.round(p[1])} %`}
-            title="Drag to move; double-click to remove"
-            style={{ ...handleStyle(12), ...screen(p[0], p[1]), background: kind === "colour" ? hex(p.slice(2)) : "rgba(255,255,255,0.15)" }}
-            onPointerDown={(e) => {
-              e.stopPropagation();
-              e.currentTarget.setPointerCapture?.(e.pointerId);
-              changed.current = false;
-              setDragging(i);
-            }}
-            onDoubleClick={() => {
-              write(points.filter((_, j) => j !== i));
-              props.commit(`${props.name}: ${noun} removed`);
-            }}
-            {...drag}
-          />
-        ))}
+        <svg style={{ position: "absolute", inset: 0, width: "100%", height: "100%", overflow: "visible", pointerEvents: "none" }}>
+          {kind === "warp" &&
+            points.map(([dx, dy, sx, sy], i) => <HandleLine key={`shift${i}`} from={screen(sx, sy)} to={screen(dx, dy)} dashed />)}
+          {points.map((p, i) => (
+            <HandleDot
+              key={i}
+              at={screen(p[0], p[1])}
+              swatch={kind === "colour" ? hex(p.slice(2)) : undefined}
+              hot={dragging === i}
+              label={`${props.name}: ${noun} ${i + 1}`}
+              role="slider"
+              valueText={`${Math.round(p[0])} %, ${Math.round(p[1])} %`}
+              title="Drag to move; double-click to remove"
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                e.currentTarget.setPointerCapture?.(e.pointerId);
+                changed.current = false;
+                setDragging(i);
+              }}
+              onDoubleClick={() => {
+                write(points.filter((_, j) => j !== i));
+                props.commit(`${props.name}: ${noun} removed`);
+              }}
+              {...drag}
+            />
+          ))}
+        </svg>
       </div>
     );
   };

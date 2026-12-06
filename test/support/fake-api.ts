@@ -15,6 +15,8 @@ import type {
   EditState,
   ExportProcessorContribution,
   FloatFrame,
+  HandleDotProps,
+  HandleLineProps,
   KeptProgram,
   PanelContribution,
   ProcessingStageContribution,
@@ -30,6 +32,35 @@ import type {
 
 type Props = Record<string, unknown> & { children?: React.ReactNode };
 const h = React.createElement;
+
+const resolveCursor = (token: string) => (token === "crop-move" ? "move" : "crosshair");
+
+/** Core's dot and line, drawn as plain marks that keep what they were given.
+ *  A grab takes the rest of the props, under its cursor; a label makes it
+ *  focusable and read out as its role (a button by default). */
+function grabProps(kind: string, { hot, selected, cursor, title, label, role = "button", valueText, ...rest }: Omit<HandleDotProps, "at">) {
+  const grabs = rest.onPointerDown !== undefined;
+  const data = Object.fromEntries(Object.entries(rest).filter(([k]) => k.startsWith("data-")));
+  return {
+    props: {
+      "data-handle": kind,
+      "data-hot": String(hot === true),
+      "data-selected": String(selected === true),
+      "pointer-events": grabs ? "all" : "none",
+      ...(grabs ? { style: { cursor: resolveCursor(cursor ?? "crop-move") }, ...rest } : data),
+      ...(label ? { tabIndex: 0, role, "aria-label": label, "aria-valuetext": role === "slider" ? valueText : undefined } : {}),
+    },
+    title: title ? h("title", null, title) : null,
+  };
+}
+function HandleDot({ at, swatch, glyph, ...props }: HandleDotProps) {
+  const g = grabProps("dot", props);
+  return h("circle", { cx: at.x, cy: at.y, "data-swatch": swatch, "data-glyph": glyph, ...g.props }, g.title);
+}
+function HandleLine({ from, to, dashed, grab, ...props }: HandleLineProps) {
+  const g = grabProps("line", props);
+  return h("line", { x1: from.x, y1: from.y, x2: to.x, y2: to.y, "data-dashed": String(dashed === true), "data-grab": grab, ...g.props }, g.title);
+}
 
 const ui = {
   Button: ({ variant: _v, size: _s, active: _a, full: _f, ...rest }: Props) => h("button", { type: "button", ...rest }),
@@ -258,6 +289,8 @@ export function fakeApi(): Rig {
       },
     },
     develop: {
+      HandleDot,
+      HandleLine,
       setViewValues: (v: Record<string, unknown> | null) => void rig.viewValues.push(v),
       useDevelopOverlay: () => rig.overlay,
       setCanvasTool: (tool: CanvasTool | null) => toolStore.setState({ tool }),

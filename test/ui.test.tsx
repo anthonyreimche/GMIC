@@ -390,9 +390,12 @@ describe("Develop's canvas", () => {
     cleanup();
     mountComponent(rig.slots[0].component);
     const handle = await screen.findByRole("slider", { name: "Caption & Frame: Position" });
-    expect(handle.style.left).toBe("100px");
-    expect(handle.style.top).toBe("90px");
-    const root = handle.parentElement!;
+    expect(handle.getAttribute("data-handle")).toBe("dot");
+    expect([handle.getAttribute("cx"), handle.getAttribute("cy")]).toEqual(["100", "90"]);
+    expect(handle.getAttribute("aria-valuetext")).toBe("50 %, 90 %");
+    expect(handle.querySelector("title")?.textContent).toBe("Position");
+    expect(handle.closest("div")!.innerHTML).not.toMatch(/rgba?\(|\bwhite\b/i);
+    const root = handle.closest("div")!;
     root.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 100, right: 200, bottom: 100, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
     Object.defineProperty(root, "offsetWidth", { value: 200 });
     Object.defineProperty(root, "offsetHeight", { value: 100 });
@@ -493,7 +496,7 @@ describe("point and colour settings", () => {
     cleanup();
     mountComponent(rig.slots[0].component);
     const handle = await screen.findByRole("slider", { name: "Spot: Centre (%)" });
-    const root = handle.parentElement!;
+    const root = handle.closest("div")!;
     root.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 100, right: 200, bottom: 100, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
     Object.defineProperty(root, "offsetWidth", { value: 200 });
     Object.defineProperty(root, "offsetHeight", { value: 100 });

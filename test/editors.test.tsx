@@ -167,7 +167,10 @@ describe("Colorize", () => {
     fireEvent.pointerUp(layer, { pointerId: 1 });
     expect(bag("z").data!.points).toEqual([[25, 25, 255, 0, 0]]);
     expect(rig.commits.at(-1)).toBe("G'MIC: Colorize [Interactive]: colour");
-    expect(screen.getByRole("slider", { name: "Colorize [Interactive]: colour 1" })).toBeTruthy();
+    const point = screen.getByRole("slider", { name: "Colorize [Interactive]: colour 1" });
+    expect(point.getAttribute("data-handle")).toBe("dot");
+    expect(point.getAttribute("data-swatch")).toBe("#ff0000");
+    expect(point.getAttribute("aria-valuetext")).toBe("25 %, 25 %");
     cleanup();
     mount(lastPanel("gmic.f.z").component);
     const placed = (await screen.findByLabelText("Colour 1")) as HTMLInputElement;
@@ -192,7 +195,16 @@ describe("Warp", () => {
     fireEvent.pointerMove(layer, { pointerId: 1, clientX: 120, clientY: 50 });
     fireEvent.pointerUp(layer, { pointerId: 1 });
     expect(bag("w").data!.points).toEqual([[60, 50, 50, 50]]);
-    fireEvent.doubleClick(screen.getByRole("slider", { name: "Warp [Interactive]: keypoint 1" }));
+    const keypoint = screen.getByRole("slider", { name: "Warp [Interactive]: keypoint 1" });
+    expect(keypoint.getAttribute("data-handle")).toBe("dot");
+    expect(keypoint.getAttribute("data-swatch")).toBeNull();
+    expect([keypoint.getAttribute("cx"), keypoint.getAttribute("cy")]).toEqual(["120", "50"]);
+    const [shift] = document.querySelectorAll('[data-handle="line"]');
+    expect([shift.getAttribute("x1"), shift.getAttribute("x2")]).toEqual(["100", "120"]);
+    expect(shift.getAttribute("data-dashed")).toBe("true");
+    expect(shift.getAttribute("pointer-events")).toBe("none");
+    expect(document.body.innerHTML).not.toMatch(/rgba?\(|\bwhite\b/i);
+    fireEvent.doubleClick(keypoint);
     expect(bag("w").data!.points).toEqual([]);
   });
 });
@@ -262,7 +274,7 @@ describe("undo steps", () => {
     cleanup();
     mount(rig.slots[0].component);
     const handle = await screen.findByRole("slider", { name: "Warp [Interactive]: keypoint 1" });
-    box(handle.parentElement!, 200, 100);
+    box(handle.closest("div")!, 200, 100);
     handle.setPointerCapture = () => {};
     fireEvent.pointerDown(handle, { pointerId: 1 });
     fireEvent.pointerUp(handle, { pointerId: 1 });

@@ -1,25 +1,8 @@
-// What the points drawn on the photo share: how a handle looks, and where the
-// pointer is in the photo's own percent.
+// Where the pointer is over the photo, in the photo's own percent, for the
+// points drawn on it.
 
-import type { CSSProperties } from "react";
 import { api } from "../rt";
 import type { OverlayRect } from "../safelight";
-
-export function handleStyle(size: number): CSSProperties {
-  return {
-    position: "absolute",
-    width: size,
-    height: size,
-    marginLeft: -size / 2,
-    marginTop: -size / 2,
-    borderRadius: "50%",
-    border: "2px solid white",
-    boxShadow: "0 0 0 1px rgba(0,0,0,0.7), 0 1px 3px rgba(0,0,0,0.5)",
-    pointerEvents: "auto",
-    touchAction: "none",
-    cursor: api.cursors.resolve("crop-move"),
-  };
-}
 
 /** The pointer over the photo `image` in `el`'s layout px, as % of the photo, held to `limits`. */
 export function percentAt(
