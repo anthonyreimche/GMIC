@@ -322,6 +322,7 @@ describe("a filter's panel", () => {
     expect(rig.commits).toEqual([]);
     fireEvent.pointerUp(slider);
     expect(rig.commits).toEqual(["G'MIC: Sharpen [Unsharp Mask]: spatial radius"]);
+    expect(rig.details).toEqual(["3"]);
   });
 
   it("switches off keeping its values; Reset turns it off at its defaults", async () => {

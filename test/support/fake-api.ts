@@ -9,6 +9,7 @@ import type {
   CanvasTool,
   CatalogPhoto,
   ColourFieldProps,
+  NodeCurveEditorProps,
   TextProps,
   CommandContribution,
   DevelopOverlayState,
@@ -128,7 +129,7 @@ export interface DevelopFake {
   paramBag: Record<string, unknown>;
   bypassedPanels: Record<string, boolean>;
   setDynParams(patch: Record<string, unknown>): void;
-  commitEdit(label: string): Promise<void>;
+  commitEdit(label: string, options?: { detail?: string }): Promise<void>;
 }
 
 export interface ProgramCall {
@@ -139,6 +140,8 @@ export interface ProgramCall {
 
 export interface Rig {
   api: SafelightAPI;
+  /** The props of the NodeCurveEditor drawn under each label. */
+  curveEditors: Map<string, NodeCurveEditorProps>;
   /** Every registerPanel call, in order (a re-registration appends). */
   panels: PanelContribution[];
   unregistered: string[];
@@ -157,6 +160,8 @@ export interface Rig {
   textures: { stage: string; key: string; tex: StageTextureData | null; variant?: string }[];
   viewValues: (Record<string, unknown> | null)[];
   commits: string[];
+  /** The detail each commit gave, in order; undefined for none. */
+  details: (string | undefined)[];
   captures: number[];
   overlay: DevelopOverlayState;
   /** The canvas tool the extension holds now. */
@@ -191,21 +196,24 @@ export function png16(): Uint8Array {
 }
 
 export function fakeApi(): Rig {
+  const curveEditors = new Map<string, NodeCurveEditorProps>();
   const settings = new Map<string, unknown>();
   const listeners = new Set<(key: string, value: unknown) => void>();
   const commits: string[] = [];
+  const details: (string | undefined)[] = [];
   const develop = create<DevelopFake>()((set) => ({
     photoId: PHOTO.id,
     params: { exposure: 0 },
     paramBag: {},
     bypassedPanels: {},
     setDynParams: (patch) => set((st) => ({ paramBag: { ...st.paramBag, ...patch } })),
-    commitEdit: async (label) => void commits.push(label),
+    commitEdit: async (label, options) => void (commits.push(label), details.push(options?.detail)),
   }));
   const toolStore = create<{ tool: CanvasTool | null }>()(() => ({ tool: null }));
   const catalogStore = create<{ photos: CatalogPhoto[] }>()(() => ({ photos: [PHOTO] }));
 
   const rig: Rig = {
+    curveEditors,
     api: undefined as unknown as SafelightAPI,
     panels: [],
     unregistered: [],
@@ -222,6 +230,7 @@ export function fakeApi(): Rig {
     textures: [],
     viewValues: [],
     commits,
+    details,
     captures: [],
     overlay: {
       rect: { x: 0, y: 0, w: 200, h: 100 },
@@ -362,7 +371,13 @@ export function fakeApi(): Rig {
     },
     stores: { useDevelopStore: develop, useCatalogStore: catalogStore, create },
     ui,
-    components: { Slider },
+    components: {
+      Slider,
+      NodeCurveEditor: (props: NodeCurveEditorProps) => {
+        curveEditors.set(props.label, props);
+        return React.createElement("div", { role: "img", "aria-label": props.label });
+      },
+    },
   };
   rig.api = strict(members, "api") as unknown as SafelightAPI;
   return rig;

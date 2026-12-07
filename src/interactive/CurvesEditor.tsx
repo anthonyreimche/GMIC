@@ -1,26 +1,32 @@
 // The Curves filter's editor, in its panel: one curve per channel of the
-// chosen colour space, drawn as G'MIC draws it. Press on the curve's box to
-// add a point, drag a point to move it, double-click one to remove it.
+// chosen colour space, on core's node-curve editor, which owns the drawing and
+// the gestures. The curve is kept as G'MIC takes it, flat x,y pairs in 0..100,
+// from x 0 to x 100.
 
+import type { CurvePoint } from "../safelight";
 import { React, api } from "../rt";
 import type { EditorProps } from "./editors";
-import { COLOR_SPACE, CURVE_CHANNELS, IDENTITY, addPoint, curveAt, movePoint, readCurves, removePoint, type Curve } from "./models";
+import { COLOR_SPACE, CURVE_CHANNELS, IDENTITY, MIN_GAP, curveAt, readCurves, type Curve } from "./models";
 
-const HIT = 4;
-/** A double-click removes a point; it mustn't also select the panel's text. */
-const box = { width: "100%", aspectRatio: "1", display: "block", touchAction: "none", userSelect: "none", cursor: "crosshair", borderRadius: 4 } as const;
+const TIP = "Drag a point to move it, drag on the curve to add one, right-click a point to remove it, double-click to reset the curve.";
 
-function pathOf(curve: Curve): string {
-  const steps: string[] = [];
-  for (let x = 0; x <= 100; x += 0.5) steps.push(`${x === 0 ? "M" : "L"}${x},${100 - Math.min(100, Math.max(0, curveAt(curve, x)))}`);
-  return steps.join(" ");
+const nodesOf = (curve: Curve): CurvePoint[] => Array.from({ length: curve.length / 2 }, (_, i) => ({ x: curve[i * 2] / 100, y: curve[i * 2 + 1] / 100 }));
+
+const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
+const round = (v: number): number => Math.round(v * 1e6) / 1e6;
+
+/** What the editor made of `prev`, as G'MIC keeps it: the ends stay at x 0 and 100, so a node dragged
+ *  along x there only moves in y; null when the gesture took an end away. */
+function curveOf(nodes: readonly CurvePoint[], prev: Curve): Curve | null {
+  const last = nodes.length - 1;
+  if (nodes.length < prev.length / 2 && (nodes[0].x > 0 || nodes[last].x < 1)) return null;
+  return nodes.flatMap((n, i) => [i === 0 ? 0 : i === last ? 100 : round(clamp(n.x * 100, 0, 100)), round(clamp(n.y * 100, 0, 100))]);
 }
 
 export function CurvesEditor(props: EditorProps) {
   const ui = api.ui;
-  const svg = React.useRef<SVGSVGElement>(null);
+  const { NodeCurveEditor } = api.components;
   const [channel, setChannel] = React.useState(0);
-  const [dragging, setDragging] = React.useState<number | null>(null);
   /** Whether the gesture changed anything, so a bare click adds no undo step. */
   const changed = React.useRef(false);
   const space = Math.min(8, Math.max(0, Math.round(Number(props.values[COLOR_SPACE] ?? 0)) || 0));
@@ -28,79 +34,41 @@ export function CurvesEditor(props: EditorProps) {
   const shown = Math.min(channel, labels.length - 1);
   const curves = readCurves(props.data);
   const curve = curves[shown];
+  const latest = React.useRef(curve);
+  latest.current = curve;
+  const step = `${props.name}: ${labels[shown].toLowerCase()} curve`;
 
-  const write = (next: Curve) => props.setData({ curves: curves.map((c, i) => (i === shown ? next : c)) });
-  const at = (e: { clientX: number; clientY: number }): [number, number] => {
-    const r = svg.current!.getBoundingClientRect();
-    return [((e.clientX - r.left) / r.width) * 100, 100 - ((e.clientY - r.top) / r.height) * 100];
-  };
-  const nearest = (x: number, y: number): number => {
-    let best = -1;
-    let dist = HIT;
-    for (let i = 0; i < curve.length / 2; i++) {
-      const d = Math.hypot(curve[i * 2] - x, curve[i * 2 + 1] - y);
-      if (d < dist) [best, dist] = [i, d];
-    }
-    return best;
+  const write = (next: Curve) => {
+    latest.current = next;
+    props.setData({ curves: curves.map((c, i) => (i === shown ? next : c)) });
   };
 
   return (
     <ui.Stack gap={6}>
       <ui.SegmentedControl size="sm" value={String(shown)} onChange={(v) => setChannel(Number(v))} options={labels.map((label, i) => ({ value: String(i), label }))} />
-      <div title="Press to add a point, drag to move it, double-click to remove it.">
-        <svg
-          ref={svg}
-          role="img"
-          aria-label={`${labels[shown]} curve`}
-          viewBox="-2 -2 104 104"
-          style={box}
-          onMouseDown={(e) => e.preventDefault()}
-          onPointerDown={(e) => {
-            const [x, y] = at(e);
-            let index = nearest(x, y);
-            changed.current = index < 0;
-            if (index < 0) {
-              const added = addPoint(curve, x, y);
-              if (added.index < 0) return;
-              write(added.curve);
-              index = added.index;
-            }
-            e.currentTarget.setPointerCapture?.(e.pointerId);
-            setDragging(index);
-          }}
-          onPointerMove={(e) => {
-            if (dragging === null) return;
-            const [x, y] = at(e);
+      <div title={TIP}>
+        <NodeCurveEditor
+          label={`${labels[shown]} curve`}
+          nodes={nodesOf(curve)}
+          evaluate={(x) => clamp(curveAt(latest.current, x * 100) / 100, 0, 1)}
+          minGap={MIN_GAP / 100}
+          onChange={(nodes) => {
+            const next = curveOf(nodes, latest.current);
+            if (!next) return;
             changed.current = true;
-            write(movePoint(curve, dragging, x, y));
+            write(next);
           }}
-          onPointerUp={() => {
-            if (dragging === null) return;
-            setDragging(null);
+          onCommit={() => {
             if (!changed.current) return;
-            props.commit(`${props.name}: ${labels[shown].toLowerCase()} curve`);
+            changed.current = false;
+            props.commit(step);
           }}
-          onDoubleClick={(e) => {
-            const [x, y] = at(e);
-            const index = nearest(x, y);
-            if (index <= 0) return;
-            write(removePoint(curve, index));
-            props.commit(`${props.name}: ${labels[shown].toLowerCase()} curve`);
+          onReset={() => {
+            changed.current = false;
+            write([...IDENTITY]);
+            props.commit(`${step} reset`);
           }}
-        >
-          <rect x={0} y={0} width={100} height={100} fill="currentColor" opacity={0.06} />
-          {[25, 50, 75].map((v) => (
-            <g key={v} stroke="currentColor" opacity={0.15} strokeWidth={0.3}>
-              <line x1={v} y1={0} x2={v} y2={100} />
-              <line x1={0} y1={v} x2={100} y2={v} />
-            </g>
-          ))}
-          <line x1={0} y1={100} x2={100} y2={0} stroke="currentColor" opacity={0.25} strokeWidth={0.3} strokeDasharray="1.5 1.5" />
-          <path d={pathOf(curve)} fill="none" stroke="currentColor" strokeWidth={0.8} />
-          {Array.from({ length: curve.length / 2 }, (_, i) => (
-            <circle key={i} cx={curve[i * 2]} cy={100 - curve[i * 2 + 1]} r={dragging === i ? 2.2 : 1.8} fill="currentColor" />
-          ))}
-        </svg>
+        />
       </div>
       <ui.Row gap={6} justify="flex-end">
         <ui.Button
@@ -108,7 +76,7 @@ export function CurvesEditor(props: EditorProps) {
           variant="ghost"
           onClick={() => {
             write([...IDENTITY]);
-            props.commit(`${props.name}: ${labels[shown].toLowerCase()} curve reset`);
+            props.commit(`${step} reset`);
           }}
         >
           Reset curve

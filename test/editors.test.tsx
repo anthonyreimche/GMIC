@@ -88,35 +88,69 @@ describe("Curves", () => {
     expect(screen.getByRole("img", { name: "Blue curve" })).toBeTruthy();
   });
 
-  it("a double-click on the curve selects no text around it", async () => {
+  const editor = (label = "Red curve") => rig.curveEditors.get(label)!;
+  const nodes = (...xy: number[]) => Array.from({ length: xy.length / 2 }, (_, i) => ({ x: xy[i * 2], y: xy[i * 2 + 1] }));
+
+  it("draws the curve in core's node editor, its points as fractions", async () => {
     start([CURVES]);
     mount(lastPanel("gmic.f.c").component);
-    const svg = await screen.findByRole("img", { name: "Red curve" });
-    expect(fireEvent.mouseDown(svg, { detail: 2 })).toBe(false);
-    expect(svg.style.userSelect).toBe("none");
+    await screen.findByRole("img", { name: "Red curve" });
+    expect(editor().nodes).toEqual(nodes(0, 0, 1, 1));
+    expect(editor().minGap).toBeCloseTo(0.005);
+    expect(editor().evaluate!(0.5)).toBeCloseTo(0.5);
   });
 
   it("keeps its gesture help in the curve's tooltip", async () => {
     start([CURVES]);
     mount(lastPanel("gmic.f.c").component);
-    const svg = await screen.findByRole("img", { name: "Red curve" });
-    expect((svg.parentElement as HTMLElement).title).toBe("Press to add a point, drag to move it, double-click to remove it.");
-    expect(screen.queryByText(/Press to add a point/)).toBeNull();
+    const graph = await screen.findByRole("img", { name: "Red curve" });
+    expect((graph.parentElement as HTMLElement).title).toBe(
+      "Drag a point to move it, drag on the curve to add one, right-click a point to remove it, double-click to reset the curve.",
+    );
+    expect(screen.queryByText(/right-click a point/)).toBeNull();
   });
 
-  it("a press adds a point, a drag moves it, and letting go is one undo step", async () => {
+  it("a gesture writes the curve as G'MIC keeps it, and letting go is one undo step", async () => {
     start([CURVES]);
     mount(lastPanel("gmic.f.c").component);
-    const svg = await screen.findByRole("img", { name: "Red curve" });
-    box(svg, 100, 100);
-    fireEvent.pointerDown(svg, { pointerId: 1, clientX: 30, clientY: 50 });
+    await screen.findByRole("img", { name: "Red curve" });
+    act(() => editor().onChange(nodes(0, 0, 0.3, 0.5, 1, 1)));
     expect(bag("c").on).toBe(true);
     expect(bag("c").data!.curves![0]).toEqual([0, 0, 30, 50, 100, 100]);
-    fireEvent.pointerMove(svg, { pointerId: 1, clientX: 30, clientY: 20 });
+    act(() => editor().onChange(nodes(0, 0, 0.3, 0.8, 1, 1)));
     expect(bag("c").data!.curves![0]).toEqual([0, 0, 30, 80, 100, 100]);
     expect(rig.commits).toEqual([]);
-    fireEvent.pointerUp(svg, { pointerId: 1 });
+    act(() => editor().onCommit("move"));
     expect(rig.commits).toEqual(["G'MIC: Curves: red curve"]);
+  });
+
+  it("holds the ends at 0 and 100 along x and refuses to remove one", async () => {
+    start([CURVES]);
+    mount(lastPanel("gmic.f.c").component);
+    await screen.findByRole("img", { name: "Red curve" });
+    act(() => editor().onChange(nodes(0, 0, 0.3, 0.5, 1, 1)));
+    act(() => editor().onChange(nodes(0.2, 0.1, 0.3, 0.5, 0.9, 0.7)));
+    expect(bag("c").data!.curves![0]).toEqual([0, 10, 30, 50, 100, 70]);
+    act(() => editor().onChange(nodes(0.3, 0.5, 1, 0.7)));
+    expect(bag("c").data!.curves![0]).toEqual([0, 10, 30, 50, 100, 70]);
+  });
+
+  it("a gesture that changed nothing adds no undo step", async () => {
+    start([CURVES]);
+    mount(lastPanel("gmic.f.c").component);
+    await screen.findByRole("img", { name: "Red curve" });
+    act(() => editor().onCommit("add"));
+    expect(rig.commits).toEqual([]);
+  });
+
+  it("a double-click resets the channel's curve as one step", async () => {
+    start([CURVES]);
+    mount(lastPanel("gmic.f.c").component);
+    await screen.findByRole("img", { name: "Red curve" });
+    act(() => editor().onChange(nodes(0, 0, 0.3, 0.5, 1, 1)));
+    act(() => editor().onReset!());
+    expect(bag("c").data!.curves![0]).toEqual([0, 0, 100, 100]);
+    expect(rig.commits).toEqual(["G'MIC: Curves: red curve reset"]);
   });
 });
 

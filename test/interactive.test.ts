@@ -1,14 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   IDENTITY,
-  addPoint,
   colorizeJob,
   curveAt,
   curvesJob,
-  movePoint,
   readCurves,
   readPoints,
-  removePoint,
   warpJob,
 } from "../src/interactive/models";
 import { stackFile } from "../src/gmic/script";
@@ -26,26 +23,6 @@ describe("curves", () => {
     expect(curveAt(c, 25)).toBeCloseTo(40, 5);
     expect(curveAt(c, 40)).toBeCloseTo(45.08, 1);
     expect(curveAt(IDENTITY, 37)).toBeCloseTo(37, 5);
-  });
-
-  it("add a point in order, but not on top of another", () => {
-    expect(addPoint(IDENTITY, 30, 60)).toEqual({ curve: [0, 0, 30, 60, 100, 100], index: 1 });
-    const { curve } = addPoint(IDENTITY, 30, 60);
-    expect(addPoint(curve, 30.2, 10)).toEqual({ curve, index: -1 });
-  });
-
-  it("move a point between its neighbours; the ends only up and down", () => {
-    const c = [0, 0, 30, 60, 100, 100];
-    expect(movePoint(c, 1, 120, 150)).toEqual([0, 0, 99.5, 100, 100, 100]);
-    expect(movePoint(c, 0, 40, 20)).toEqual([0, 20, 30, 60, 100, 100]);
-    expect(movePoint(c, 2, 10, -5)).toEqual([0, 0, 30, 60, 100, 0]);
-  });
-
-  it("remove a point, never an end", () => {
-    const c = [0, 0, 30, 60, 100, 100];
-    expect(removePoint(c, 1)).toEqual(IDENTITY);
-    expect(removePoint(c, 0)).toBe(c);
-    expect(removePoint(c, 2)).toBe(c);
   });
 
   it("run as _sl_curves with the colour space and all five curves as one quoted list", () => {

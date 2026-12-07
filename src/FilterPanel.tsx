@@ -20,8 +20,16 @@ function write(id: string, state: ItemState): void {
   api.stores.useDevelopStore.getState().setDynParams(statePatch(id, state));
 }
 
-function commit(label: string): void {
-  void api.stores.useDevelopStore.getState().commitEdit(`G'MIC: ${label}`);
+function commit(label: string, detail?: string): void {
+  void api.stores.useDevelopStore.getState().commitEdit(`G'MIC: ${label}`, { detail });
+}
+
+/** A setting's value as its control shows it, to say what a step set. */
+function valueText(value: ParamValue | undefined): string | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value === "boolean") return value ? "On" : "Off";
+  if (Array.isArray(value)) return value.map((n) => String(+n.toFixed(4))).join(", ");
+  return typeof value === "number" ? String(+value.toFixed(4)) : value;
 }
 
 /** The panel's Reset: off, at its defaults. */
@@ -98,7 +106,7 @@ function Body(props: { item: Item }) {
           </ui.Row>
         )}
       </ui.Row>
-      <ParamControls params={shownParams} values={values} onChange={change} onCommit={(name) => commit(`${item.name}: ${name.toLowerCase()}`)} />
+      <ParamControls params={shownParams} values={values} onChange={change} onCommit={(name) => commit(`${item.name}: ${name.toLowerCase()}`, valueText(stepValues(params, readCurrent(item.id)?.values ?? {})[name]))} />
       {editor?.Panel && filter && (
         <editor.Panel
           id={item.id}

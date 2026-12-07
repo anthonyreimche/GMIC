@@ -32,7 +32,7 @@ The preview runs G'MIC on what the view shows, a moment after you stop changing 
 
 G'MIC's interactive filters, which in G'MIC-Qt open G'MIC's own window to draw in, are drawn here in Develop instead:
 
-- **Curves**: a curve per channel of its colour space, in its panel. Press to add a point, drag to move it, double-click to remove it.
+- **Curves**: a curve per channel of its colour space, in its panel. Drag a point to move it, drag on the curve to add one, right-click a point to remove it, double-click to reset the curve.
 - **Warp [Interactive]**: choose **Add keypoints on the photo**, then press on what to move and drag it where it goes.
 - **Colorize [Interactive]**: pick a colour, choose **Place colours on the photo**, and press where it goes; each colour is listed in the panel to change or remove.
 

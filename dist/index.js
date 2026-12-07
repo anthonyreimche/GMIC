@@ -587,11 +587,11 @@ function Fe(e) {
 	let t = E(e.stderr).split("\n").map((e) => e.replace(/^\s*\[gmic\]\s?/, "").trim()).filter(Boolean), n = t.filter((e) => e.includes("***")), r = n.length > 0 ? n : t.slice(-6);
 	return r.length > 0 ? `G'MIC: ${r.join("\n")}` : `G'MIC stopped with exit code ${e.exitCode ?? "unknown"}.`;
 }
-var Ie = (e) => new TextEncoder().encode(e);
-function Le(e) {
+var D = (e) => new TextEncoder().encode(e);
+function Ie(e) {
 	return Object.keys(e).filter((e) => /^out(_\d+)?\.png$/.test(e)).sort().map((t) => e[t]);
 }
-function Re(e) {
+function Le(e) {
 	let t = null;
 	async function n() {
 		let [t] = await e.list();
@@ -616,7 +616,7 @@ function Re(e) {
 			"catalogue.gmic",
 			Ee
 		], {
-			files: { "catalogue.gmic": Ie(De()) },
+			files: { "catalogue.gmic": D(De()) },
 			outputs: ["filters.gmic"],
 			timeoutMs: T,
 			signal: e.signal
@@ -640,10 +640,10 @@ function Re(e) {
 	return {
 		program: n,
 		async run(e, t, n = {}) {
-			let r = Ne(e) === 16 ? 16 : 8, a = Le((await i(Oe(), {
+			let r = Ne(e) === 16 ? 16 : 8, a = Ie((await i(Oe(), {
 				files: {
 					"input.png": e,
-					"job.gmic": Ie(_e(t, r))
+					"job.gmic": D(_e(t, r))
 				},
 				outputs: ["out.png", "out_*"],
 				timeoutMs: Me,
@@ -657,7 +657,7 @@ function Re(e) {
 			let r = (await i(we(), {
 				files: {
 					"input.cimg": ce(e),
-					"job.gmic": Ie(be(t, n.vars))
+					"job.gmic": D(be(t, n.vars))
 				},
 				outputs: ["out.cimg"],
 				timeoutMs: Me,
@@ -696,41 +696,41 @@ function Re(e) {
 }
 //#endregion
 //#region src/gmic/params.ts
-function D(e) {
+function O(e) {
 	return e.kind !== "fixed" && e.kind !== "note" && e.kind !== "link" && e.kind !== "separator";
 }
-function ze(e) {
+function Re(e) {
 	let t = {};
-	for (let n of e) D(n) && (t[n.name] = Array.isArray(n.default) ? [...n.default] : n.default);
+	for (let n of e) O(n) && (t[n.name] = Array.isArray(n.default) ? [...n.default] : n.default);
 	return t;
 }
-function O(e) {
+function k(e) {
 	return Number.isFinite(e) ? Number.isInteger(e) ? String(e) : e.toFixed(10).replace(/0+$/, "").replace(/\.$/, "") : "0";
 }
-function Be(e) {
+function ze(e) {
 	return e !== "" && !/[\s",]/.test(e) ? e : `"${e.replace(/\\/g, "\\\\").replace(/"/g, "\\\"")}"`;
 }
-function Ve(e) {
+function Be(e) {
 	return `"${e.replace(/\\/g, "\\\\").replace(/"/g, "\\\"")}"`;
 }
-function He(e) {
-	return e.map((e) => /[\s"]/.test(e) || e === "" ? Be(e) : e).join(" ");
+function Ve(e) {
+	return e.map((e) => /[\s"]/.test(e) || e === "" ? ze(e) : e).join(" ");
 }
-function k(e, t, n) {
+function He(e, t, n) {
 	return Math.min(n, Math.max(t, e));
 }
 function Ue(e, t) {
 	if (e.kind === "fixed") return [e.value];
-	if (!D(e)) return [];
+	if (!O(e)) return [];
 	let n = t[e.name] ?? e.default;
 	switch (e.kind) {
-		case "float": return [O(k(Number(n), e.min, e.max))];
-		case "int": return [O(Math.round(k(Number(n), e.min, e.max)))];
+		case "float": return [k(He(Number(n), e.min, e.max))];
+		case "int": return [k(Math.round(He(Number(n), e.min, e.max)))];
 		case "bool": return [n === !0 ? "1" : "0"];
-		case "choice": return [O(k(Math.round(Number(n)), 0, e.choices.length - 1))];
+		case "choice": return [k(He(Math.round(Number(n)), 0, e.choices.length - 1))];
 		case "color":
-		case "point": return (Array.isArray(n) ? n : e.default).map(O);
-		case "text": return [Ve(String(n))];
+		case "point": return (Array.isArray(n) ? n : e.default).map(k);
+		case "text": return [Be(String(n))];
 	}
 }
 function We(e, t) {
@@ -796,7 +796,7 @@ function Qe(e, t) {
 	}
 }
 function $e(e, t) {
-	let n = e.filter(D), r = ze(e);
+	let n = e.filter(O), r = Re(e);
 	for (let e of t) {
 		let t = e.indexOf("=");
 		if (t <= 0) throw Error(`"${e}" isn't a value: write Name=value.`);
@@ -868,7 +868,7 @@ function it(e) {
 	switch (t) {
 		case "run": return n.length === 0 ? { kind: "usage" } : {
 			kind: "pipeline",
-			line: He(n)
+			line: Ve(n)
 		};
 		case "filters": return {
 			kind: "filters",
@@ -911,7 +911,7 @@ function it(e) {
 		case "update": return { kind: "update" };
 		default: return {
 			kind: "pipeline",
-			line: He(e)
+			line: Ve(e)
 		};
 	}
 }
@@ -1096,16 +1096,16 @@ var F = (e) => e.filter((e) => e.on), wt = [
 	"      k[colors]",
 	"    }",
 	"  fi"
-].join("\n"), Dt = (e) => typeof e == "object" && !!e && !Array.isArray(e), Ot = (e) => typeof e == "number" && Number.isFinite(e), I = (e, t, n) => Math.min(n, Math.max(t, e)), kt = (e, t) => ({
+].join("\n"), Dt = (e) => typeof e == "object" && !!e && !Array.isArray(e), Ot = (e) => typeof e == "number" && Number.isFinite(e), kt = (e, t, n) => Math.min(n, Math.max(t, e)), At = (e, t) => ({
 	kind: "script",
 	source: `${e}\nmain :\n  ${t}\n`,
 	args: ""
-}), At = (e) => `"\\"${e.map(O).join(",")}\\""`, jt = [
+}), jt = (e) => `"\\"${e.map(k).join(",")}\\""`, Mt = [
 	0,
 	0,
 	100,
 	100
-], Mt = .5, Nt = [
+], Nt = .5, Pt = [
 	[
 		"Red",
 		"Green",
@@ -1153,18 +1153,18 @@ var F = (e) => e.filter((e) => e.on), wt = [
 		"Red difference"
 	]
 ];
-function Pt(e) {
+function Ft(e) {
 	if (!Array.isArray(e) || e.length < 4 || e.length % 2 != 0 || !e.every(Ot)) return !1;
 	for (let t = 2; t < e.length; t += 2) if (e[t] <= e[t - 2]) return !1;
 	return e[0] === 0 && e[e.length - 2] === 100;
 }
-function Ft(e) {
+function It(e) {
 	let t = Dt(e) && Array.isArray(e.curves) ? e.curves : [];
-	return Array.from({ length: 5 }, (e, n) => Pt(t[n]) ? [...t[n]] : [...jt]);
+	return Array.from({ length: 5 }, (e, n) => Ft(t[n]) ? [...t[n]] : [...Mt]);
 }
-var It = (e) => e.filter((e, t) => t % 2 == 0), Lt = (e) => e.filter((e, t) => t % 2 == 1);
-function Rt(e, t) {
-	let n = It(e), r = Lt(e), i = n.length;
+var Lt = (e) => e.filter((e, t) => t % 2 == 0), Rt = (e) => e.filter((e, t) => t % 2 == 1);
+function zt(e, t) {
+	let n = Lt(e), r = Rt(e), i = n.length;
 	if (t <= n[0]) return r[0];
 	if (t >= n[i - 1]) return r[i - 1];
 	let a = 0;
@@ -1174,35 +1174,14 @@ function Rt(e, t) {
 	let f = (e) => e === 0 ? (r[1] - r[0]) / (n[1] - n[0]) : e === i - 1 ? (r[e] - r[e - 1]) / (n[e] - n[e - 1]) : (r[e + 1] - r[e - 1]) / (n[e + 1] - n[e - 1]), p = f(a) * u, m = f(a + 1) * u, h = d * d, g = h * d;
 	return (2 * g - 3 * h + 1) * c + (g - 2 * h + d) * p + (-2 * g + 3 * h) * l + (g - h) * m;
 }
-function zt(e, t, n) {
-	let r = It(e), i = I(t, 0, 100);
-	if (r.some((e) => Math.abs(e - i) < .5)) return {
-		curve: e,
-		index: -1
-	};
-	let a = r.findIndex((e) => e > i), o = [...e];
-	return o.splice(a * 2, 0, i, I(n, 0, 100)), {
-		curve: o,
-		index: a
-	};
-}
-function Bt(e, t, n, r) {
-	let i = e.length / 2, a = [...e], o = t === 0 ? 0 : t === i - 1 ? 100 : e[(t - 1) * 2] + Mt, s = t === 0 ? 0 : t === i - 1 ? 100 : e[(t + 1) * 2] - Mt;
-	return a[t * 2] = I(n, o, s), a[t * 2 + 1] = I(r, 0, 100), a;
-}
+var Bt = "Color Space";
 function Vt(e, t) {
-	if (t <= 0 || t >= e.length / 2 - 1) return e;
-	let n = [...e];
-	return n.splice(t * 2, 2), n;
+	return At(wt, `_sl_curves ${kt(Math.round(Number(e["Color Space"] ?? 0)) || 0, 0, 8)},${jt(It(t).flatMap((e, t) => t === 0 ? e : [-1, ...e]))}`);
 }
-var Ht = "Color Space";
-function Ut(e, t) {
-	return kt(wt, `_sl_curves ${I(Math.round(Number(e["Color Space"] ?? 0)) || 0, 0, 8)},${At(Ft(t).flatMap((e, t) => t === 0 ? e : [-1, ...e]))}`);
-}
-function L(e, t) {
+function I(e, t) {
 	return (Dt(e) && Array.isArray(e.points) ? e.points : []).filter((e) => Array.isArray(e) && e.length === t && e.every(Ot)).map((e) => [...e]);
 }
-var Wt = (e, t, n) => e ? e([t, n]) : [t, n], Gt = [
+var Ht = (e, t, n) => e ? e([t, n]) : [t, n], Ut = [
 	[
 		0,
 		0,
@@ -1228,14 +1207,14 @@ var Wt = (e, t, n) => e ? e([t, n]) : [t, n], Gt = [
 		100
 	]
 ];
-function Kt(e, t) {
-	return kt(Tt, `_sl_warp ${At([...Gt, ...L(e, 4)].flatMap(([e, n, r, i]) => [...Wt(t, e, n), ...Wt(t, r, i)]))}`);
+function Wt(e, t) {
+	return At(Tt, `_sl_warp ${jt([...Ut, ...I(e, 4)].flatMap(([e, n, r, i]) => [...Ht(t, e, n), ...Ht(t, r, i)]))}`);
 }
-var qt = "Input Type";
-function Jt(e, t, n) {
-	let r = +(Number(e["Input Type"] ?? 0) === 1), i = L(t, 5);
-	return kt(Et, `_sl_colorize ${r},${At((i.length === 1 ? [i[0], i[0]] : i).flatMap(([e, t, r, i, a]) => [
-		...Wt(n, e, t),
+var Gt = "Input Type";
+function Kt(e, t, n) {
+	let r = +(Number(e["Input Type"] ?? 0) === 1), i = I(t, 5);
+	return At(Et, `_sl_colorize ${r},${jt((i.length === 1 ? [i[0], i[0]] : i).flatMap(([e, t, r, i, a]) => [
+		...Ht(n, e, t),
 		r,
 		i,
 		a
@@ -1243,122 +1222,51 @@ function Jt(e, t, n) {
 }
 //#endregion
 //#region src/interactive/CurvesEditor.tsx
-var Yt = 4, Xt = {
-	width: "100%",
-	aspectRatio: "1",
-	display: "block",
-	touchAction: "none",
-	userSelect: "none",
-	cursor: "crosshair",
-	borderRadius: 4
-};
-function Zt(e) {
-	let t = [];
-	for (let n = 0; n <= 100; n += .5) t.push(`${n === 0 ? "M" : "L"}${n},${100 - Math.min(100, Math.max(0, Rt(e, n)))}`);
-	return t.join(" ");
+var qt = "Drag a point to move it, drag on the curve to add one, right-click a point to remove it, double-click to reset the curve.", Jt = (e) => Array.from({ length: e.length / 2 }, (t, n) => ({
+	x: e[n * 2] / 100,
+	y: e[n * 2 + 1] / 100
+})), Yt = (e, t, n) => Math.min(n, Math.max(t, e)), Xt = (e) => Math.round(e * 1e6) / 1e6;
+function Zt(e, t) {
+	let n = e.length - 1;
+	return e.length < t.length / 2 && (e[0].x > 0 || e[n].x < 1) ? null : e.flatMap((e, t) => [t === 0 ? 0 : t === n ? 100 : Xt(Yt(e.x * 100, 0, 100)), Xt(Yt(e.y * 100, 0, 100))]);
 }
 function Qt(n) {
-	let r = t.ui, i = e.useRef(null), [a, o] = e.useState(0), [s, c] = e.useState(null), l = e.useRef(!1), u = Nt[Math.min(8, Math.max(0, Math.round(Number(n.values["Color Space"] ?? 0)) || 0))], d = Math.min(a, u.length - 1), f = Ft(n.data), p = f[d], m = (e) => n.setData({ curves: f.map((t, n) => n === d ? e : t) }), h = (e) => {
-		let t = i.current.getBoundingClientRect();
-		return [(e.clientX - t.left) / t.width * 100, 100 - (e.clientY - t.top) / t.height * 100];
-	}, g = (e, t) => {
-		let n = -1, r = Yt;
-		for (let i = 0; i < p.length / 2; i++) {
-			let a = Math.hypot(p[i * 2] - e, p[i * 2 + 1] - t);
-			a < r && ([n, r] = [i, a]);
-		}
-		return n;
+	let r = t.ui, { NodeCurveEditor: i } = t.components, [a, o] = e.useState(0), s = e.useRef(!1), c = Pt[Math.min(8, Math.max(0, Math.round(Number(n.values["Color Space"] ?? 0)) || 0))], l = Math.min(a, c.length - 1), u = It(n.data), d = u[l], f = e.useRef(d);
+	f.current = d;
+	let p = `${n.name}: ${c[l].toLowerCase()} curve`, m = (e) => {
+		f.current = e, n.setData({ curves: u.map((t, n) => n === l ? e : t) });
 	};
 	return /* @__PURE__ */ e.createElement(r.Stack, { gap: 6 }, /* @__PURE__ */ e.createElement(r.SegmentedControl, {
 		size: "sm",
-		value: String(d),
+		value: String(l),
 		onChange: (e) => o(Number(e)),
-		options: u.map((e, t) => ({
+		options: c.map((e, t) => ({
 			value: String(t),
 			label: e
 		}))
-	}), /* @__PURE__ */ e.createElement("div", { title: "Press to add a point, drag to move it, double-click to remove it." }, /* @__PURE__ */ e.createElement("svg", {
-		ref: i,
-		role: "img",
-		"aria-label": `${u[d]} curve`,
-		viewBox: "-2 -2 104 104",
-		style: Xt,
-		onMouseDown: (e) => e.preventDefault(),
-		onPointerDown: (e) => {
-			let [t, n] = h(e), r = g(t, n);
-			if (l.current = r < 0, r < 0) {
-				let e = zt(p, t, n);
-				if (e.index < 0) return;
-				m(e.curve), r = e.index;
-			}
-			e.currentTarget.setPointerCapture?.(e.pointerId), c(r);
+	}), /* @__PURE__ */ e.createElement("div", { title: qt }, /* @__PURE__ */ e.createElement(i, {
+		label: `${c[l]} curve`,
+		nodes: Jt(d),
+		evaluate: (e) => Yt(zt(f.current, e * 100) / 100, 0, 1),
+		minGap: Nt / 100,
+		onChange: (e) => {
+			let t = Zt(e, f.current);
+			t && (s.current = !0, m(t));
 		},
-		onPointerMove: (e) => {
-			if (s === null) return;
-			let [t, n] = h(e);
-			l.current = !0, m(Bt(p, s, t, n));
+		onCommit: () => {
+			s.current && (s.current = !1, n.commit(p));
 		},
-		onPointerUp: () => {
-			s !== null && (c(null), l.current && n.commit(`${n.name}: ${u[d].toLowerCase()} curve`));
-		},
-		onDoubleClick: (e) => {
-			let [t, r] = h(e), i = g(t, r);
-			i <= 0 || (m(Vt(p, i)), n.commit(`${n.name}: ${u[d].toLowerCase()} curve`));
+		onReset: () => {
+			s.current = !1, m([...Mt]), n.commit(`${p} reset`);
 		}
-	}, /* @__PURE__ */ e.createElement("rect", {
-		x: 0,
-		y: 0,
-		width: 100,
-		height: 100,
-		fill: "currentColor",
-		opacity: .06
-	}), [
-		25,
-		50,
-		75
-	].map((t) => /* @__PURE__ */ e.createElement("g", {
-		key: t,
-		stroke: "currentColor",
-		opacity: .15,
-		strokeWidth: .3
-	}, /* @__PURE__ */ e.createElement("line", {
-		x1: t,
-		y1: 0,
-		x2: t,
-		y2: 100
-	}), /* @__PURE__ */ e.createElement("line", {
-		x1: 0,
-		y1: t,
-		x2: 100,
-		y2: t
-	}))), /* @__PURE__ */ e.createElement("line", {
-		x1: 0,
-		y1: 100,
-		x2: 100,
-		y2: 0,
-		stroke: "currentColor",
-		opacity: .25,
-		strokeWidth: .3,
-		strokeDasharray: "1.5 1.5"
-	}), /* @__PURE__ */ e.createElement("path", {
-		d: Zt(p),
-		fill: "none",
-		stroke: "currentColor",
-		strokeWidth: .8
-	}), Array.from({ length: p.length / 2 }, (t, n) => /* @__PURE__ */ e.createElement("circle", {
-		key: n,
-		cx: p[n * 2],
-		cy: 100 - p[n * 2 + 1],
-		r: s === n ? 2.2 : 1.8,
-		fill: "currentColor"
-	})))), /* @__PURE__ */ e.createElement(r.Row, {
+	})), /* @__PURE__ */ e.createElement(r.Row, {
 		gap: 6,
 		justify: "flex-end"
 	}, /* @__PURE__ */ e.createElement(r.Button, {
 		size: "sm",
 		variant: "ghost",
 		onClick: () => {
-			m([...jt]), n.commit(`${n.name}: ${u[d].toLowerCase()} curve reset`);
+			m([...Mt]), n.commit(`${p} reset`);
 		}
 	}, "Reset curve")));
 }
@@ -1368,11 +1276,11 @@ var $t = "gmic.store", en = null, tn = null;
 function nn(e) {
 	en = null, tn = e;
 }
-function R() {
-	let { catalogue: e, loading: t, problem: n } = z().getState();
-	tn && !e && !t && !n && B(tn);
+function L() {
+	let { catalogue: e, loading: t, problem: n } = R().getState();
+	tn && !e && !t && !n && z(tn);
 }
-function z() {
+function R() {
 	return en ??= t.stores.create()(() => ({
 		status: {
 			busy: !1,
@@ -1393,8 +1301,8 @@ function z() {
 	})), en;
 }
 var rn = (e) => e instanceof Error ? e.message : String(e);
-async function B(e, t = !1) {
-	let n = z();
+async function z(e, t = !1) {
+	let n = R();
 	n.setState({
 		loading: !0,
 		problem: null
@@ -1416,20 +1324,20 @@ async function B(e, t = !1) {
 		}), null;
 	}
 }
-function V(e) {
-	return z()(e);
+function B(e) {
+	return R()(e);
 }
-function H() {
+function V() {
 	let [n, r] = e.useState(() => N(t.settings));
 	return e.useEffect(() => t.settings.onChange((e) => {
 		e === "installed" && r(N(t.settings));
 	}), []), n;
 }
-function U(e) {
+function H(e) {
 	pt(t.settings, e);
 }
 function an(e, n = null) {
-	z().setState({
+	R().setState({
 		storeTab: e,
 		storeScript: n
 	}), t.windows.open($t);
@@ -1495,7 +1403,7 @@ var fn = {
 	colour: 5
 }, pn = [0, 100], mn = (e) => `#${e.map((e) => Math.round(Math.min(255, Math.max(0, e))).toString(16).padStart(2, "0")).join("")}`;
 function hn(t) {
-	return [V((e) => e.placing === t), e.useCallback((e) => z().setState(e ? {
+	return [B((e) => e.placing === t), e.useCallback((e) => R().setState(e ? {
 		placing: t,
 		focus: t
 	} : { placing: null }), [t])];
@@ -1512,7 +1420,7 @@ function gn(n) {
 }
 function _n(n) {
 	return function(r) {
-		let i = t.ui, [a, o] = hn(r.id), s = V((e) => e.brush), c = L(r.data, fn[n]), l = (e) => r.setData({ points: e }), u = n === "warp" ? "keypoints" : "colours";
+		let i = t.ui, [a, o] = hn(r.id), s = B((e) => e.brush), c = I(r.data, fn[n]), l = (e) => r.setData({ points: e }), u = n === "warp" ? "keypoints" : "colours";
 		return /* @__PURE__ */ e.createElement(i.Stack, { gap: 6 }, /* @__PURE__ */ e.createElement(i.Row, {
 			gap: 6,
 			wrap: !0
@@ -1531,7 +1439,7 @@ function _n(n) {
 		}, "Clear")), n === "colour" && /* @__PURE__ */ e.createElement(gn, {
 			label: "Colour to place",
 			value: s,
-			onChange: (e) => z().setState({ brush: e })
+			onChange: (e) => R().setState({ brush: e })
 		}), n === "colour" && c.map((t, n) => /* @__PURE__ */ e.createElement(i.Row, {
 			key: n,
 			gap: 6
@@ -1559,7 +1467,7 @@ function _n(n) {
 }
 function vn(n) {
 	return function(r) {
-		let i = e.useRef(null), a = V((e) => e.placing === r.id), o = V((e) => e.brush), [s, c] = e.useState(null), l = e.useRef(!1), u = L(r.data, fn[n]), { image: d } = r, f = (e) => r.setData({ points: e }), p = n === "warp" ? "keypoint" : "colour", m = (e) => on(i.current, e, d, pn), h = (e, t) => ({
+		let i = e.useRef(null), a = B((e) => e.placing === r.id), o = B((e) => e.brush), [s, c] = e.useState(null), l = e.useRef(!1), u = I(r.data, fn[n]), { image: d } = r, f = (e) => r.setData({ points: e }), p = n === "warp" ? "keypoint" : "colour", m = (e) => on(i.current, e, d, pn), h = (e, t) => ({
 			x: d.x + e / 100 * d.w,
 			y: d.y + t / 100 * d.h
 		}), g = (e, t) => f(u.map((n, r) => r === e ? [...t, ...n.slice(2)] : n)), { HandleDot: _, HandleLine: v } = t.develop, ee = {
@@ -1631,27 +1539,27 @@ function vn(n) {
 var yn = [
 	{
 		command: "fx_curves_interactive",
-		settings: [Ht],
-		job: (e, t, n) => Ut(t, n),
+		settings: [Bt],
+		job: (e, t, n) => Vt(t, n),
 		Panel: Qt
 	},
 	{
 		command: "fx_warp_interactive",
 		settings: [],
-		job: (e, t, n, r) => Kt(n, r),
+		job: (e, t, n, r) => Wt(n, r),
 		Panel: _n("warp"),
 		Canvas: vn("warp")
 	},
 	{
 		command: "fx_colorize_interactive",
-		settings: [qt],
-		job: (e, t, n, r) => Jt(t, n, r),
+		settings: [Gt],
+		job: (e, t, n, r) => Kt(t, n, r),
 		previewScale: "whole",
 		Panel: _n("colour"),
 		Canvas: vn("colour")
 	}
 ], bn = new Map(yn.map((e) => [e.command, e]));
-function W(e) {
+function U(e) {
 	return bn.get(e);
 }
 function xn(e) {
@@ -1708,9 +1616,9 @@ function kn(e, t) {
 		case "point": return On(t, 2);
 	}
 }
-function G(e, t) {
-	let n = ze(e);
-	for (let r of e) D(r) && kn(r, t[r.name]) && (n[r.name] = t[r.name]);
+function W(e, t) {
+	let n = Re(e);
+	for (let r of e) O(r) && kn(r, t[r.name]) && (n[r.name] = t[r.name]);
 	return n;
 }
 function An(e, t, n) {
@@ -1726,7 +1634,7 @@ function jn(e, t, n) {
 			return {
 				kind: "script",
 				source: e.source,
-				args: Ge(t, An(t, G(t, e.values), n)),
+				args: Ge(t, An(t, W(t, e.values), n)),
 				name: e.name,
 				own: !0
 			};
@@ -1734,9 +1642,9 @@ function jn(e, t, n) {
 		if (!t) throw Error("G'MIC's filter list isn't loaded.");
 		let r = b(t, e);
 		if (!r) throw Error(`This G'MIC has no "${e.name}" filter. Update G'MIC's filters in Preferences.`);
-		let i = G(r.params, e.values);
+		let i = W(r.params, e.values);
 		if (r.interactive) {
-			let t = W(r.command);
+			let t = U(r.command);
 			if (!t) throw Error(`"${r.name}" only works in G'MIC's own window, which Safelight doesn't open.`);
 			return {
 				...t.job(r, i, e.data, n),
@@ -1753,7 +1661,7 @@ function Mn(e, t) {
 	return t ? F(e).some((e) => {
 		if (e.kind !== "filter") return !1;
 		let n = b(t, e);
-		return n?.interactive === !0 && W(n.command)?.previewScale === "whole";
+		return n?.interactive === !0 && U(n.command)?.previewScale === "whole";
 	}) : !1;
 }
 //#endregion
@@ -1846,7 +1754,7 @@ function Ln(e) {
 					let n = e.scripts();
 					n.length === 0 && t.info("No scripts yet. Write one in the G'MIC store's Scripts tab.");
 					for (let e of n) {
-						let n = w(e.source).filter(D).map((e) => e.name);
+						let n = w(e.source).filter(O).map((e) => e.name);
 						t.print(n.length > 0 ? `${e.name}   ${n.join(", ")}` : e.name);
 					}
 					t.result(n.map((e) => ({ name: e.name })));
@@ -1862,7 +1770,7 @@ function Ln(e) {
 		}
 	};
 }
-var K = (e) => `${j}.${e}`, Rn = "\nif (mode > 0) {\n  vec2 t = (viewUv - area.xy) / area.zw;\n  bool ready = texture(gmicOut, vec2(0.5)).a > 1.5 && (mode == 1 || texture(gmicIn, vec2(0.5)).a > 1.5);\n  if (ready && t.x >= 0.0 && t.y >= 0.0 && t.x <= 1.0 && t.y <= 1.0) {\n    vec2 r = (t - place.xy) / place.zw;\n    bool inside = r.x >= 0.0 && r.y >= 0.0 && r.x <= 1.0 && r.y <= 1.0;\n    vec3 shown = inside ? texture(gmicOut, r).rgb : vec3(0.0);\n    c = mode == 2 ? c + (shown - texture(gmicIn, t).rgb) : shown;\n  }\n}";
+var G = (e) => `${j}.${e}`, Rn = "\nif (mode > 0) {\n  vec2 t = (viewUv - area.xy) / area.zw;\n  bool ready = texture(gmicOut, vec2(0.5)).a > 1.5 && (mode == 1 || texture(gmicIn, vec2(0.5)).a > 1.5);\n  if (ready && t.x >= 0.0 && t.y >= 0.0 && t.x <= 1.0 && t.y <= 1.0) {\n    vec2 r = (t - place.xy) / place.zw;\n    bool inside = r.x >= 0.0 && r.y >= 0.0 && r.x <= 1.0 && r.y <= 1.0;\n    vec3 shown = inside ? texture(gmicOut, r).rgb : vec3(0.0);\n    c = mode == 2 ? c + (shown - texture(gmicIn, t).rgb) : shown;\n  }\n}";
 function zn() {
 	return {
 		id: j,
@@ -1926,7 +1834,7 @@ function Bn(e, t, n, r) {
 }
 //#endregion
 //#region src/preview.ts
-var q = [
+var K = [
 	0,
 	0,
 	1,
@@ -1941,7 +1849,7 @@ function Wn(e, t = Hn.texture) {
 	return r;
 }
 var Gn = ([e, t, n, r]) => e <= .001 && t <= .001 && e + n >= .999 && t + r >= .999, Kn = (e) => e.whole === !0 && !Gn(e.area);
-function J(e) {
+function q(e) {
 	let t = Kn(e) ? "whole" : e.area;
 	return JSON.stringify([
 		F(e.stack),
@@ -1957,7 +1865,7 @@ function qn(e) {
 }
 function Jn(e, t, n) {
 	let r = t / n;
-	return Math.abs(r - e) < 1e-6 ? q : r > e ? [
+	return Math.abs(r - e) < 1e-6 ? K : r > e ? [
 		0,
 		(1 - e / r) / 2,
 		1,
@@ -1999,7 +1907,7 @@ var Xn = (e) => e instanceof Error ? e.message : String(e), Zn = 4, Qn = class {
 		this.io = e, this.limits = t;
 	}
 	view(e, t) {
-		let n = t?.area ?? q, r = t?.place ?? q, i = e === 0 ? null : t?.variant ?? null, a = e === 0 ? "" : JSON.stringify([
+		let n = t?.area ?? K, r = t?.place ?? K, i = e === 0 ? null : t?.variant ?? null, a = e === 0 ? "" : JSON.stringify([
 			e,
 			n,
 			r,
@@ -2049,7 +1957,7 @@ var Xn = (e) => e instanceof Error ? e.message : String(e), Zn = 4, Qn = class {
 			this.clearTimer(), t?.sameSize && this.view(2, t);
 			return;
 		}
-		let n = this.kept.find((t) => t.key === J(e));
+		let n = this.kept.find((t) => t.key === q(e));
 		n ? (this.clearTimer(), this.running || this.show(n)) : (t && t.upstream !== e.upstream && t.sameSize && this.view(2, t), this.schedule(this.io.delay));
 	}
 	dispose() {
@@ -2066,7 +1974,7 @@ var Xn = (e) => e instanceof Error ? e.message : String(e), Zn = 4, Qn = class {
 	async start() {
 		let e = this.request;
 		if (this.running || !e || e.held) return;
-		let t = J(e), n = this.kept.find((e) => e.key === t);
+		let t = q(e), n = this.kept.find((e) => e.key === t);
 		if (n) return this.show(n);
 		this.running = !0;
 		let r = this.generation;
@@ -2088,7 +1996,7 @@ var Xn = (e) => e instanceof Error ? e.message : String(e), Zn = 4, Qn = class {
 			if (r !== this.generation) return;
 			let o = Un(a.width, a.height), s = Un(i.width, i.height), c = o + s;
 			if (Math.max(o, s) > this.limits.texture || c > this.limits.held) throw Error(`G'MIC's result, ${a.width} × ${a.height}, is too big to preview. Choose a smaller Preview size in Preferences ▸ G'MIC.`);
-			let l = a.width === i.width && a.height === i.height, u = l ? q : Jn(i.width / i.height, a.width, a.height), d = `r${++this.made}`, f = Yn(a, i);
+			let l = a.width === i.width && a.height === i.height, u = l ? K : Jn(i.width / i.height, a.width, a.height), d = `r${++this.made}`, f = Yn(a, i);
 			this.makeRoom(c), this.io.upload(d, f, {
 				rgba: i.rgba,
 				width: i.width,
@@ -2106,7 +2014,7 @@ var Xn = (e) => e instanceof Error ? e.message : String(e), Zn = 4, Qn = class {
 				bytes: c
 			};
 			this.keep(p), this.shown = p;
-			let m = this.request, h = m !== null && (m.held || J(m) !== t && m.upstream !== e.upstream) && l;
+			let m = this.request, h = m !== null && (m.held || q(m) !== t && m.upstream !== e.upstream) && l;
 			this.view(h || p.overlaid ? 2 : 1, p), this.status({
 				busy: !1,
 				error: null
@@ -2120,7 +2028,7 @@ var Xn = (e) => e instanceof Error ? e.message : String(e), Zn = 4, Qn = class {
 		} finally {
 			this.running = !1;
 			let e = this.request;
-			e && !e.held && r === this.generation && J(e) !== t ? this.schedule(0) : e && !e.held && r !== this.generation && this.schedule(this.io.delay);
+			e && !e.held && r === this.generation && q(e) !== t ? this.schedule(0) : e && !e.held && r !== this.generation && this.schedule(this.io.delay);
 		}
 	}
 }, $n = 65535;
@@ -2206,7 +2114,7 @@ async function ar(e, t, n) {
 }
 //#endregion
 //#region src/download.ts
-var Y = "https://gmic.eu/download.html", or = "brew install gmic";
+var J = "https://gmic.eu/download.html", or = "brew install gmic";
 function sr(e, t) {
 	let n = e ?? "";
 	return n === "win32" || !n && /Windows/i.test(t) ? "windows" : n === "darwin" || !n && /Mac OS X|Macintosh/i.test(t) ? "mac" : "linux";
@@ -2227,10 +2135,10 @@ function dr(e) {
 }
 async function fr(e) {
 	try {
-		let t = await e(Y);
-		return t.ok ? dr(await t.text()) ?? "https://gmic.eu/download.html" : Y;
+		let t = await e(J);
+		return t.ok ? dr(await t.text()) ?? "https://gmic.eu/download.html" : J;
 	} catch {
-		return Y;
+		return J;
 	}
 }
 //#endregion
@@ -2356,12 +2264,12 @@ function vr(n) {
 	}, "Choose…"), /* @__PURE__ */ e.createElement(r.Button, {
 		size: "sm",
 		variant: "ghost",
-		onClick: () => _r(Y)
+		onClick: () => _r(J)
 	}, "Download page")))));
 }
 //#endregion
 //#region src/Prefs.tsx
-var X = "previewSize", yr = [
+var Y = "previewSize", yr = [
 	{
 		value: "screen",
 		label: "As shown on screen"
@@ -2376,18 +2284,18 @@ var X = "previewSize", yr = [
 	}
 ];
 function br(e, t) {
-	let n = e.get(X, "screen"), r = typeof n == "string" && /^\d+$/.test(n) ? Number(n) : Infinity;
+	let n = e.get(Y, "screen"), r = typeof n == "string" && /^\d+$/.test(n) ? Number(n) : Infinity;
 	return Math.max(64, Math.round(Math.min(t, r)));
 }
 function xr(n) {
-	let r = t.ui, i = V((e) => e.catalogue), a = V((e) => e.problem), o = V((e) => e.loading), s = i?.categories.reduce((e, t) => e + t.filters.length, 0) ?? 0, c = o ? void 0 : i ? `${s} filters${i.version ? `, for G'MIC ${i.version}` : ""}.` : a ? a.needsUpdate ? "G'MIC's filter list comes with its update, which hasn't been downloaded yet." : a.text : void 0;
+	let r = t.ui, i = B((e) => e.catalogue), a = B((e) => e.problem), o = B((e) => e.loading), s = i?.categories.reduce((e, t) => e + t.filters.length, 0) ?? 0, c = o ? void 0 : i ? `${s} filters${i.version ? `, for G'MIC ${i.version}` : ""}.` : a ? a.needsUpdate ? "G'MIC's filter list comes with its update, which hasn't been downloaded yet." : a.text : void 0;
 	return /* @__PURE__ */ e.createElement(r.Section, { title: "Filters" }, /* @__PURE__ */ e.createElement(r.Stack, { gap: 6 }, o && /* @__PURE__ */ e.createElement(r.ProgressBar, {
 		indeterminate: !0,
 		label: "Reading G'MIC's filters…"
 	}), /* @__PURE__ */ e.createElement(r.Field, { hint: c }, /* @__PURE__ */ e.createElement(r.Row, { gap: 6 }, /* @__PURE__ */ e.createElement(r.Button, {
 		size: "sm",
 		disabled: o,
-		onClick: () => void B(n.deps, !0)
+		onClick: () => void z(n.deps, !0)
 	}, i ? "Update filters" : "Download filters")))));
 }
 function Sr(n) {
@@ -2411,14 +2319,14 @@ function Cr(n) {
 		program: i,
 		version: a,
 		onChange: () => {
-			o(), B(n.deps);
+			o(), z(n.deps);
 		}
 	}), i && /* @__PURE__ */ e.createElement(xr, { deps: n.deps }), /* @__PURE__ */ e.createElement(r.Section, { title: "Preview" }, /* @__PURE__ */ e.createElement(Sr, {
 		label: "Preview size",
 		hint: "How large a picture G'MIC previews in Develop. Smaller is faster; exports always run at full size.",
-		value: String(t.settings.get(X, "screen")),
+		value: String(t.settings.get(Y, "screen")),
 		options: yr,
-		onChange: (e) => t.settings.set(X, e)
+		onChange: (e) => t.settings.set(Y, e)
 	})), /* @__PURE__ */ e.createElement(r.Section, { title: "gmic command" }, /* @__PURE__ */ e.createElement(Sr, {
 		label: "Render at",
 		hint: "The size the gmic command in the Terminal and at the command line runs at, each result saved beside its photo.",
@@ -2652,7 +2560,7 @@ function zr(n, r) {
 				} : null;
 			},
 			run(e, t, r) {
-				let i = jn(t, z().getState().catalogue, r);
+				let i = jn(t, R().getState().catalogue, r);
 				return n.engine.runStack(e, i, { vars: Te(e.width, e.height, !0) });
 			},
 			upload(n, r, i) {
@@ -2663,20 +2571,20 @@ function zr(n, r) {
 			},
 			view(e, n, r, i) {
 				t.develop.setViewValues(e === 0 ? null : {
-					[K("mode")]: e,
-					[K("area")]: [...n],
-					[K("place")]: [...r],
-					[K("gmicOut")]: i,
-					[K("gmicIn")]: i
+					[G("mode")]: e,
+					[G("area")]: [...n],
+					[G("place")]: [...r],
+					[G("gmicOut")]: i,
+					[G("gmicIn")]: i
 				});
 			},
-			status: (e) => z().setState({ status: e })
+			status: (e) => R().setState({ status: e })
 		});
 		return a.current = r, () => {
 			r.dispose(), a.current = null, t.develop.setViewValues(null);
 		};
 	}, [n]);
-	let o = H(), s = t.stores.useDevelopStore((e) => e.photoId), c = t.stores.useDevelopStore((e) => e.params), l = t.stores.useDevelopStore((e) => e.paramBag), u = t.stores.useDevelopStore((e) => e.bypassedPanels), d = V((e) => e.catalogue), [f, p] = e.useState(() => t.settings.get(X, "screen"));
+	let o = V(), s = t.stores.useDevelopStore((e) => e.photoId), c = t.stores.useDevelopStore((e) => e.params), l = t.stores.useDevelopStore((e) => e.paramBag), u = t.stores.useDevelopStore((e) => e.bypassedPanels), d = B((e) => e.catalogue), [f, p] = e.useState(() => t.settings.get(Y, "screen"));
 	e.useEffect(() => t.settings.onChange((e, t) => e === "previewSize" && p(t)), []);
 	let { rect: m, imageRect: h, nonce: g } = r;
 	e.useEffect(() => {
@@ -2684,7 +2592,7 @@ function zr(n, r) {
 		if (!e) return;
 		let n = Ct(o, l, (e) => u[M(e)] === !0);
 		if (!s || !m || !h || n.length === 0) return e.update(null);
-		if (!d && n.some((e) => e.kind === "filter")) return R(), e.update(null);
+		if (!d && n.some((e) => e.kind === "filter")) return L(), e.update(null);
 		let r = Math.max(m.w, m.h) * (window.devicePixelRatio || 1);
 		e.update({
 			stack: n,
@@ -2711,7 +2619,7 @@ function zr(n, r) {
 }
 var Br = [-200, 300];
 function Vr(n) {
-	let r = e.useRef(null), [i, a] = e.useState(null), o = t.stores.useDevelopStore((e) => e.paramBag[M(n.item.id)]), s = V((e) => e.catalogue), c = P({ [M(n.item.id)]: o }, n.item.id), l = Dn(n.item, s), u = G(l, c?.values ?? {}), d = l.filter((e) => e.kind === "point");
+	let r = e.useRef(null), [i, a] = e.useState(null), o = t.stores.useDevelopStore((e) => e.paramBag[M(n.item.id)]), s = B((e) => e.catalogue), c = P({ [M(n.item.id)]: o }, n.item.id), l = Dn(n.item, s), u = W(l, c?.values ?? {}), d = l.filter((e) => e.kind === "point");
 	if (!c?.on || d.length === 0) return null;
 	let f = (e) => {
 		let t = r.current;
@@ -2763,7 +2671,7 @@ function Vr(n) {
 function Hr(n) {
 	let r = t.develop.useDevelopOverlay();
 	zr(n.deps, r);
-	let i = V((e) => e.focus), a = H().find((e) => e.id === i), o = Wr();
+	let i = B((e) => e.focus), a = V().find((e) => e.id === i), o = Wr();
 	return /* @__PURE__ */ e.createElement(e.Fragment, null, r.rect && /* @__PURE__ */ e.createElement(Kr, { shown: r.rect }), a && r.imageRect && !o && /* @__PURE__ */ e.createElement(qr, {
 		item: a,
 		image: r.imageRect
@@ -2772,12 +2680,12 @@ function Hr(n) {
 var Ur = {
 	overlay: Gr,
 	zoomable: !0,
-	onEscape: () => z().setState({ placing: null })
+	onEscape: () => R().setState({ placing: null })
 };
 function Wr() {
-	let n = V((e) => e.placing !== null), r = t.develop.useCanvasToolHeld(), i = e.useRef(!1);
+	let n = B((e) => e.placing !== null), r = t.develop.useCanvasToolHeld(), i = e.useRef(!1);
 	return e.useEffect(() => {
-		!r && i.current && z().setState({ placing: null });
+		!r && i.current && R().setState({ placing: null });
 	}, [r]), e.useEffect(() => {
 		if (n) return t.develop.setCanvasTool(Ur), i.current = !0, () => {
 			i.current = !1, t.develop.setCanvasTool(null);
@@ -2785,14 +2693,14 @@ function Wr() {
 	}, [n]), n;
 }
 function Gr() {
-	let n = t.develop.useDevelopOverlay(), r = V((e) => e.placing), i = H().find((e) => e.id === r);
+	let n = t.develop.useDevelopOverlay(), r = B((e) => e.placing), i = V().find((e) => e.id === r);
 	return i && n.imageRect ? /* @__PURE__ */ e.createElement(qr, {
 		item: i,
 		image: n.imageRect
 	}) : null;
 }
 function Kr(n) {
-	let r = V((e) => e.status.busy);
+	let r = B((e) => e.status.busy);
 	if (!t.ui.useDelayedFlag(r, 250)) return null;
 	let { x: i, y: a, w: o } = n.shown, { tokens: s } = t.ui;
 	return /* @__PURE__ */ e.createElement(e.Fragment, null, /* @__PURE__ */ e.createElement("div", {
@@ -2830,7 +2738,7 @@ function Kr(n) {
 	}, /* @__PURE__ */ e.createElement(t.ui.Badge, null, /* @__PURE__ */ e.createElement(t.ui.LoadingDots, { label: "G'MIC" }))));
 }
 function qr(n) {
-	let { item: r, image: i } = n, a = t.stores.useDevelopStore((e) => e.paramBag[M(r.id)]), o = V((e) => e.catalogue), s = r.kind === "filter" && o ? b(o, r) ?? void 0 : void 0, c = s?.interactive ? W(s.command) : void 0, l = V((e) => e.placing === r.id);
+	let { item: r, image: i } = n, a = t.stores.useDevelopStore((e) => e.paramBag[M(r.id)]), o = B((e) => e.catalogue), s = r.kind === "filter" && o ? b(o, r) ?? void 0 : void 0, c = s?.interactive ? U(s.command) : void 0, l = B((e) => e.placing === r.id);
 	if (!c?.Canvas || !s) return /* @__PURE__ */ e.createElement(Vr, {
 		item: r,
 		image: i
@@ -2842,7 +2750,7 @@ function qr(n) {
 		id: r.id,
 		name: r.name,
 		filter: s,
-		values: G(s.params, u?.values ?? {}),
+		values: W(s.params, u?.values ?? {}),
 		data: u?.data,
 		image: i,
 		setData: (e) => {
@@ -2858,22 +2766,25 @@ var Jr = {
 	actual: "Its settings are in pixels: judge it at 100 %.",
 	whole: "Judge it with the whole photo in view: zoomed in, its preview can differ from the export."
 };
-function Z(e, n) {
+function X(e, n) {
 	t.stores.useDevelopStore.getState().setDynParams(bt(e, n));
 }
-function Q(e) {
-	t.stores.useDevelopStore.getState().commitEdit(`G'MIC: ${e}`);
+function Z(e, n) {
+	t.stores.useDevelopStore.getState().commitEdit(`G'MIC: ${e}`, { detail: n });
 }
 function Yr(e) {
-	Z(e.id, {
+	if (e !== void 0) return typeof e == "boolean" ? e ? "On" : "Off" : Array.isArray(e) ? e.map((e) => String(+e.toFixed(4))).join(", ") : typeof e == "number" ? String(+e.toFixed(4)) : e;
+}
+function Xr(e) {
+	X(e.id, {
 		on: !1,
 		values: {}
-	}), Q(`${e.name} reset`);
+	}), Z(`${e.name} reset`);
 }
-function Xr(n) {
-	let r = t.ui, { item: i } = n, a = t.stores.useDevelopStore((e) => e.paramBag[M(i.id)]), o = V((e) => e.catalogue), s = V((e) => e.problem), c = V((e) => e.status.error), l = P({ [M(i.id)]: a }, i.id), u = e.useMemo(() => Dn(i, o), [i, o]), d = e.useMemo(() => G(u, l?.values ?? {}), [u, l?.values]);
+function Zr(n) {
+	let r = t.ui, { item: i } = n, a = t.stores.useDevelopStore((e) => e.paramBag[M(i.id)]), o = B((e) => e.catalogue), s = B((e) => e.problem), c = B((e) => e.status.error), l = P({ [M(i.id)]: a }, i.id), u = e.useMemo(() => Dn(i, o), [i, o]), d = e.useMemo(() => W(u, l?.values ?? {}), [u, l?.values]);
 	e.useEffect(() => {
-		i.kind === "filter" && R();
+		i.kind === "filter" && L();
 	}, [i.kind]);
 	let f = i.kind === "filter" && o ? b(o, i) ?? void 0 : void 0;
 	if (i.kind === "filter" && !o) return /* @__PURE__ */ e.createElement(r.Stack, { gap: 6 }, /* @__PURE__ */ e.createElement(r.Text, { tone: "muted" }, s ? s.text : "Reading G'MIC's filters…"), s && /* @__PURE__ */ e.createElement(r.Button, {
@@ -2881,7 +2792,7 @@ function Xr(n) {
 		onClick: () => an("filters")
 	}, "Open the G'MIC store"));
 	if (i.kind === "filter" && !f) return /* @__PURE__ */ e.createElement(r.Stack, { gap: 6 }, /* @__PURE__ */ e.createElement(r.Text, { tone: "muted" }, "This G'MIC has no \"", i.name, "\" filter. Update G'MIC's filters in Preferences, or remove it in the G'MIC store."));
-	let p = f?.interactive ? W(f.command) : void 0, m = p ? u.filter((e) => "name" in e && p.settings.includes(e.name)) : u, h = (e, t) => Z(i.id, xt(Zr(i.id), e, t)), g = m.flatMap((e) => e.kind === "note" && e.text ? [e.text] : []).join("\n\n"), _ = p?.previewScale ?? f?.previewScale ?? "any", v = _ === "any" ? null : _;
+	let p = f?.interactive ? U(f.command) : void 0, m = p ? u.filter((e) => "name" in e && p.settings.includes(e.name)) : u, h = (e, t) => X(i.id, xt(Q(i.id), e, t)), g = m.flatMap((e) => e.kind === "note" && e.text ? [e.text] : []).join("\n\n"), _ = p?.previewScale ?? f?.previewScale ?? "any", v = _ === "any" ? null : _;
 	return /* @__PURE__ */ e.createElement(r.Stack, { gap: 8 }, /* @__PURE__ */ e.createElement(r.Row, {
 		gap: 6,
 		justify: "space-between"
@@ -2889,26 +2800,26 @@ function Xr(n) {
 		label: "On",
 		checked: l?.on === !0,
 		onChange: (e) => {
-			let t = Zr(i.id);
-			Z(i.id, {
+			let t = Q(i.id);
+			X(i.id, {
 				...t,
 				on: e,
 				values: t?.values ?? d
-			}), Q(`${i.name} ${e ? "on" : "off"}`);
+			}), Z(`${i.name} ${e ? "on" : "off"}`);
 		}
 	}), (v || g !== "") && /* @__PURE__ */ e.createElement(r.Row, { gap: 4 }, v && /* @__PURE__ */ e.createElement("span", { title: Jr[v] }, /* @__PURE__ */ e.createElement(r.Badge, null, v === "actual" ? "100 %" : "Whole photo")), g !== "" && /* @__PURE__ */ e.createElement("span", { title: g }, /* @__PURE__ */ e.createElement(r.Badge, null, "Notes")))), /* @__PURE__ */ e.createElement(Nr, {
 		params: m,
 		values: d,
 		onChange: h,
-		onCommit: (e) => Q(`${i.name}: ${e.toLowerCase()}`)
+		onCommit: (e) => Z(`${i.name}: ${e.toLowerCase()}`, Yr(W(u, Q(i.id)?.values ?? {})[e]))
 	}), p?.Panel && f && /* @__PURE__ */ e.createElement(p.Panel, {
 		id: i.id,
 		name: i.name,
 		filter: f,
 		values: d,
 		data: l?.data,
-		setData: (e) => Z(i.id, St(Zr(i.id), e)),
-		commit: (e) => Q(e.replace(/^G'MIC: /, ""))
+		setData: (e) => X(i.id, St(Q(i.id), e)),
+		commit: (e) => Z(e.replace(/^G'MIC: /, ""))
 	}), m.length === 0 && !p && /* @__PURE__ */ e.createElement(r.Text, { tone: "muted" }, "No settings."), i.kind === "script" && /* @__PURE__ */ e.createElement(r.Button, {
 		size: "sm",
 		variant: "ghost",
@@ -2921,15 +2832,15 @@ function Xr(n) {
 		selectable: !0
 	}, c)));
 }
-function Zr(e) {
+function Q(e) {
 	return P(t.stores.useDevelopStore.getState().paramBag, e);
 }
 function Qr(t) {
-	let n = H().find((e) => e.id === t.id);
+	let n = V().find((e) => e.id === t.id);
 	return n ? /* @__PURE__ */ e.createElement("div", {
 		style: { padding: 12 },
-		onPointerDownCapture: () => z().setState({ focus: t.id })
-	}, /* @__PURE__ */ e.createElement(Xr, { item: n })) : null;
+		onPointerDownCapture: () => R().setState({ focus: t.id })
+	}, /* @__PURE__ */ e.createElement(Zr, { item: n })) : null;
 }
 //#endregion
 //#region src/panels.ts
@@ -2950,7 +2861,7 @@ function $r(t) {
 					direction: "right"
 				},
 				modules: ["develop"],
-				onReset: () => Yr(r),
+				onReset: () => Xr(r),
 				ownsBag: [M(r.id)]
 			}), n.set(r.id, r.name), o === void 0 && i && !t.dock.isPanelOpen(M(r.id)) && t.dock.togglePanel(M(r.id)));
 		});
@@ -2986,7 +2897,7 @@ function ii(e) {
 	return [...new Set(e.categories.map((e) => e.name.split(" › ")[0]))];
 }
 function ai(n) {
-	let r = t.ui, i = V((e) => e.catalogue), [a, o] = e.useState(""), { category: s } = n, c = e.useMemo(() => i ? ae(i, a).filter((e) => s === $ || e.category === s || e.category.startsWith(`${s} › `)) : [], [
+	let r = t.ui, i = B((e) => e.catalogue), [a, o] = e.useState(""), { category: s } = n, c = e.useMemo(() => i ? ae(i, a).filter((e) => s === $ || e.category === s || e.category.startsWith(`${s} › `)) : [], [
 		i,
 		a,
 		s
@@ -3022,11 +2933,11 @@ function ai(n) {
 			size: "sm",
 			variant: "ghost",
 			"aria-label": `Remove ${t.name}`,
-			onClick: () => U(_t(n.items, a.id))
+			onClick: () => H(_t(n.items, a.id))
 		}, "Remove") : xn(t) ? /* @__PURE__ */ e.createElement(r.Button, {
 			size: "sm",
 			"aria-label": `Install ${t.name}`,
-			onClick: () => U(ht(n.items, t))
+			onClick: () => H(ht(n.items, t))
 		}, "Install") : /* @__PURE__ */ e.createElement(r.Text, {
 			tone: "muted",
 			title: "It only works in G'MIC's own window, which Safelight doesn't open."
@@ -3034,14 +2945,14 @@ function ai(n) {
 	})), c.length > ei && /* @__PURE__ */ e.createElement(r.Text, { tone: "muted" }, c.length - ei, " more: narrow the search."));
 }
 function oi(n) {
-	let r = t.ui, i = n.items.filter((e) => e.kind === "script"), a = V((e) => e.storeScript), [o, s] = e.useState(a ?? i[0]?.id ?? null);
+	let r = t.ui, i = n.items.filter((e) => e.kind === "script"), a = B((e) => e.storeScript), [o, s] = e.useState(a ?? i[0]?.id ?? null);
 	e.useEffect(() => {
 		a && s(a);
 	}, [a]);
-	let c = i.find((e) => e.id === o) ?? null, l = c ? w(c.source).filter(D).map((e) => e.name) : [], u = () => {
+	let c = i.find((e) => e.id === o) ?? null, l = c ? w(c.source).filter(O).map((e) => e.name) : [], u = () => {
 		let e = gt(n.items, ni(n.items, "New script"), lt);
-		U(e), s(e[e.length - 1].id);
-	}, d = (e) => c && U(yt(n.items, c.id, e));
+		H(e), s(e[e.length - 1].id);
+	}, d = (e) => c && H(yt(n.items, c.id, e));
 	return /* @__PURE__ */ e.createElement(r.Stack, { gap: 8 }, /* @__PURE__ */ e.createElement(r.Row, { gap: 6 }, i.length > 0 && /* @__PURE__ */ e.createElement(r.Select, {
 		ariaLabel: "Script",
 		value: c?.id ?? "",
@@ -3057,7 +2968,7 @@ function oi(n) {
 	}, "New script"), c && /* @__PURE__ */ e.createElement(r.Button, {
 		size: "sm",
 		variant: "ghost",
-		onClick: () => U(_t(n.items, c.id))
+		onClick: () => H(_t(n.items, c.id))
 	}, "Delete")), c && /* @__PURE__ */ e.createElement(e.Fragment, null, /* @__PURE__ */ e.createElement(r.Field, { label: "Name" }, /* @__PURE__ */ e.createElement(r.TextInput, {
 		"aria-label": "Script name",
 		value: c.name,
@@ -3086,7 +2997,7 @@ var si = {
 	userSelect: "none"
 };
 function li(n) {
-	let r = t.ui, i = e.useRef(null), [a, o] = e.useState(null), s = (e, t) => U(vt(n.items, e, t)), c = (e) => {
+	let r = t.ui, i = e.useRef(null), [a, o] = e.useState(null), s = (e, t) => H(vt(n.items, e, t)), c = (e) => {
 		let t = [...i.current?.querySelectorAll("[data-row]") ?? []], n = t.findIndex((t) => {
 			let n = t.getBoundingClientRect();
 			return e < n.top + n.height / 2;
@@ -3140,18 +3051,18 @@ function li(n) {
 		size: "sm",
 		variant: "ghost",
 		"aria-label": `Remove ${t.name}`,
-		onClick: () => U(_t(n.items, t.id))
+		onClick: () => H(_t(n.items, t.id))
 	}, "Remove")))));
 }
 function ui(n) {
-	let r = t.ui, i = V((e) => e.catalogue), a = V((e) => e.problem), o = V((e) => e.loading);
-	return e.useEffect(R, []), o ? /* @__PURE__ */ e.createElement(r.ProgressBar, {
+	let r = t.ui, i = B((e) => e.catalogue), a = B((e) => e.problem), o = B((e) => e.loading);
+	return e.useEffect(L, []), o ? /* @__PURE__ */ e.createElement(r.ProgressBar, {
 		indeterminate: !0,
 		label: "Reading G'MIC's filters…"
 	}) : a || !i ? /* @__PURE__ */ e.createElement(r.Stack, { gap: 6 }, /* @__PURE__ */ e.createElement(r.Text, { tone: "muted" }, a?.needsUpdate ? "G'MIC's filter list comes with its update, which hasn't been downloaded yet." : a?.text ?? ""), /* @__PURE__ */ e.createElement(r.Row, { gap: 6 }, /* @__PURE__ */ e.createElement(r.Button, {
 		size: "sm",
 		variant: a?.needsUpdate ? "primary" : void 0,
-		onClick: () => void B(n.deps, a?.needsUpdate === !0)
+		onClick: () => void z(n.deps, a?.needsUpdate === !0)
 	}, a?.needsUpdate ? "Download filters" : "Try again"))) : null;
 }
 var di = {
@@ -3170,7 +3081,7 @@ var di = {
 	paddingLeft: 18
 };
 function mi(n) {
-	let r = t.ui, i = V((e) => e.catalogue), a = (e) => z().setState({
+	let r = t.ui, i = B((e) => e.catalogue), a = (e) => R().setState({
 		storeTab: e,
 		storeScript: null
 	}), o = (t, i) => /* @__PURE__ */ e.createElement(r.Button, {
@@ -3200,7 +3111,7 @@ function mi(n) {
 	}, t)), o("scripts", "Scripts"), o("installed", `Installed (${n.installed})`));
 }
 function hi(n) {
-	let r = t.ui, i = H(), a = V((e) => e.storeTab), [o, s] = e.useState($), { program: c, version: l, refresh: u } = mr(n.deps);
+	let r = t.ui, i = V(), a = B((e) => e.storeTab), [o, s] = e.useState($), { program: c, version: l, refresh: u } = mr(n.deps);
 	return c === void 0 ? null : c ? /* @__PURE__ */ e.createElement("div", { style: {
 		display: "flex",
 		flex: 1,
@@ -3227,7 +3138,7 @@ function hi(n) {
 		program: null,
 		version: l,
 		onChange: () => {
-			u(), B(n.deps);
+			u(), z(n.deps);
 		}
 	}));
 }
@@ -3236,7 +3147,7 @@ function hi(n) {
 var gi = "gmic.store-button", _i = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\"><path fill=\"black\" d=\"M3 2h10a1 1 0 0 1 1 1v3h-1.5V3.5h-9v9h9V10H8V8.5h6V13a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1Z\"/><circle cx=\"8\" cy=\"8\" r=\"1.6\" fill=\"black\"/></svg>";
 function vi(e) {
 	return {
-		engine: Re(e.programs),
+		engine: Le(e.programs),
 		scripts: () => N(e.settings).filter((e) => e.kind === "script"),
 		render: (t, n) => ar(e, t, {
 			longEdge: rr(e.settings),

@@ -82,38 +82,6 @@ export function curveAt(curve: Curve, x: number): number {
   return (2 * t3 - 3 * t2 + 1) * y0 + (t3 - 2 * t2 + t) * m0 + (-2 * t3 + 3 * t2) * y1 + (t3 - t2) * m1;
 }
 
-/** The curve with a point at (x, y), unless one is closer than MIN_GAP;
- *  then the index it's at, or -1 when there's no room. */
-export function addPoint(curve: Curve, x: number, y: number): { curve: Curve; index: number } {
-  const X = xs(curve);
-  const px = clamp(x, 0, 100);
-  if (X.some((v) => Math.abs(v - px) < MIN_GAP)) return { curve, index: -1 };
-  const index = X.findIndex((v) => v > px);
-  const out = [...curve];
-  out.splice(index * 2, 0, px, clamp(y, 0, 100));
-  return { curve: out, index };
-}
-
-/** Point `index` moved: the ends keep their x, the rest stay between their
- *  neighbours. */
-export function movePoint(curve: Curve, index: number, x: number, y: number): Curve {
-  const n = curve.length / 2;
-  const out = [...curve];
-  const lo = index === 0 ? 0 : index === n - 1 ? 100 : curve[(index - 1) * 2] + MIN_GAP;
-  const hi = index === 0 ? 0 : index === n - 1 ? 100 : curve[(index + 1) * 2] - MIN_GAP;
-  out[index * 2] = clamp(x, lo, hi);
-  out[index * 2 + 1] = clamp(y, 0, 100);
-  return out;
-}
-
-/** Point `index` taken out; the ends stay. */
-export function removePoint(curve: Curve, index: number): Curve {
-  if (index <= 0 || index >= curve.length / 2 - 1) return curve;
-  const out = [...curve];
-  out.splice(index * 2, 2);
-  return out;
-}
-
 export const COLOR_SPACE = "Color Space";
 
 export function curvesJob(values: ParamValues, data: unknown): Job {
