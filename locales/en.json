@@ -1,0 +1,18 @@
+{
+  "{count} filters": {
+    "one": "{count} filter",
+    "other": "{count} filters"
+  },
+  "{count} filters, for G'MIC {version}.": {
+    "one": "{count} filter, for G'MIC {version}.",
+    "other": "{count} filters, for G'MIC {version}."
+  },
+  "{count} filters.": {
+    "one": "{count} filter.",
+    "other": "{count} filters."
+  },
+  "{count} keypoints": {
+    "one": "{count} keypoint",
+    "other": "{count} keypoints"
+  }
+}

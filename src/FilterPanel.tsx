@@ -9,12 +9,7 @@ import { itemKey, readState, statePatch, withData, withValue, type Item, type It
 import { editorFor } from "./interactive";
 import { ensureCatalogue, openStore, shared, useInstalled, useShared } from "./state";
 import type { ParamValue } from "./gmic/params";
-import { filterOf, type PreviewScale } from "./gmic/catalogue";
-
-const SCALE_NOTE: Record<Exclude<PreviewScale, "any">, string> = {
-  actual: "Its settings are in pixels: judge it at 100 %.",
-  whole: "Judge it with the whole photo in view: zoomed in, its preview can differ from the export.",
-};
+import { filterOf } from "./gmic/catalogue";
 
 function write(id: string, state: ItemState): void {
   api.stores.useDevelopStore.getState().setDynParams(statePatch(id, state));
@@ -40,6 +35,7 @@ export function resetItem(item: Item): void {
 
 function Body(props: { item: Item }) {
   const ui = api.ui;
+  const t = api.i18n.useT();
   const { item } = props;
   const stored = api.stores.useDevelopStore((s) => s.paramBag[itemKey(item.id)]);
   const catalogue = useShared((s) => s.catalogue);
@@ -56,10 +52,10 @@ function Body(props: { item: Item }) {
   if (item.kind === "filter" && !catalogue) {
     return (
       <ui.Stack gap={6}>
-        <ui.Text tone="muted">{problem ? problem.text : "Reading G'MIC's filters…"}</ui.Text>
+        <ui.Text tone="muted">{problem ? problem.text : t("Reading G'MIC's filters…")}</ui.Text>
         {problem && (
           <ui.Button size="sm" onClick={() => openStore("filters")}>
-            Open the G'MIC store
+            {t("Open the G'MIC store")}
           </ui.Button>
         )}
       </ui.Stack>
@@ -68,7 +64,7 @@ function Body(props: { item: Item }) {
   if (item.kind === "filter" && !filter) {
     return (
       <ui.Stack gap={6}>
-        <ui.Text tone="muted">This G'MIC has no "{item.name}" filter. Update G'MIC's filters in Preferences, or remove it in the G'MIC store.</ui.Text>
+        <ui.Text tone="muted">{t("This G'MIC has no \"{name}\" filter. Update G'MIC's filters in Preferences, or remove it in the G'MIC store.", { name: item.name })}</ui.Text>
       </ui.Stack>
     );
   }
@@ -83,7 +79,7 @@ function Body(props: { item: Item }) {
     <ui.Stack gap={8}>
       <ui.Row gap={6} justify="space-between">
         <ui.Toggle
-          label="On"
+          label={t("On")}
           checked={state?.on === true}
           onChange={(on) => {
             const current = readCurrent(item.id);
@@ -94,13 +90,19 @@ function Body(props: { item: Item }) {
         {(scale || notes !== "") && (
           <ui.Row gap={4}>
             {scale && (
-              <span title={SCALE_NOTE[scale]}>
-                <ui.Badge>{scale === "actual" ? "100 %" : "Whole photo"}</ui.Badge>
+              <span
+                title={
+                  scale === "actual"
+                    ? t("Its settings are in pixels: judge it at 100 %.")
+                    : t("Judge it with the whole photo in view: zoomed in, its preview can differ from the export.")
+                }
+              >
+                <ui.Badge>{scale === "actual" ? "100 %" : t("Whole photo")}</ui.Badge>
               </span>
             )}
             {notes !== "" && (
               <span title={notes}>
-                <ui.Badge>Notes</ui.Badge>
+                <ui.Badge>{t("Notes")}</ui.Badge>
               </span>
             )}
           </ui.Row>
@@ -118,10 +120,10 @@ function Body(props: { item: Item }) {
           commit={(label) => commit(label.replace(/^G'MIC: /, ""))}
         />
       )}
-      {shownParams.length === 0 && !editor && <ui.Text tone="muted">No settings.</ui.Text>}
+      {shownParams.length === 0 && !editor && <ui.Text tone="muted">{t("No settings.")}</ui.Text>}
       {item.kind === "script" && (
         <ui.Button size="sm" variant="ghost" onClick={() => openStore("scripts", item.id)}>
-          Edit script…
+          {t("Edit script…")}
         </ui.Button>
       )}
       {state?.on && error && (

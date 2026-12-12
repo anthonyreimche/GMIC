@@ -87,6 +87,10 @@ A setting's name can be shortened to the start of any of its words (`radius` for
 
 In the Terminal, the photos are the one open in Develop, or the Library's selection. At the command line they come after `--`: `safelight gmic blur 3 -- IMG_0001.NEF`. With none named, the current photo. At the command line, the extension uses the program and the scripts as Safelight last saved them, so set G'MIC up in the app first.
 
+## Languages
+
+From 2.2.0, on Safelight 3.2.11 or newer, the store, the panels and Preferences ▸ G'MIC follow Safelight's language: English, French, German, Simplified Chinese and Traditional Chinese. The translations are in `locales/`, keyed by the English text. G'MIC's own words stay as G'MIC gives them: its filter, category and setting names, and its messages. So does the gmic command, and Undo's step names, which are saved with the edit.
+
 ## Develop
 
 ```bash

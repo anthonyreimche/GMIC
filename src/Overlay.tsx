@@ -248,6 +248,7 @@ function PlacingOverlay() {
 /** While G'MIC works on the preview: the thin bar along the top of the photo
  *  in view that Develop shows for its own waits, and G'MIC's name under it. */
 function Working(props: { shown: OverlayRect }) {
+  const t = api.i18n.useT();
   const busy = useShared((s) => s.status.busy);
   const visible = api.ui.useDelayedFlag(busy, 250);
   if (!visible) return null;
@@ -257,7 +258,7 @@ function Working(props: { shown: OverlayRect }) {
     <>
       <div
         role="progressbar"
-        aria-label="G'MIC is working on the preview"
+        aria-label={t("G'MIC is working on the preview")}
         className="sl-enter-fade"
         style={{ position: "absolute", left: x, top: y, width: w, height: 2, overflow: "hidden", pointerEvents: "none" }}
       >

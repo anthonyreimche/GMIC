@@ -24,6 +24,7 @@ export function useProgram(deps: CommandDeps) {
 
 export function ProgramSection(props: { deps: CommandDeps; program: KeptProgram | null; version: string; onChange(): void }) {
   const ui = api.ui;
+  const t = api.i18n.useT();
   const [error, setError] = React.useState<string | null>(null);
   const act = (work: () => Promise<unknown>) => async () => {
     setError(null);
@@ -37,14 +38,14 @@ export function ProgramSection(props: { deps: CommandDeps; program: KeptProgram 
   };
   const find = act(async () => {
     const found = await api.programs.locate("gmic");
-    if (!found) setError("No gmic program was found where programs usually are, or it wasn't allowed. Choose it yourself.");
+    if (!found) setError(t("No gmic program was found where programs usually are, or it wasn't allowed. Choose it yourself."));
   });
-  const choose = act(() => api.programs.pick({ title: "Choose the gmic program", replacing: props.program?.token ?? null }));
+  const choose = act(() => api.programs.pick({ title: t("Choose the gmic program"), replacing: props.program?.token ?? null }));
   const forget = act(async () => {
     if (props.program) await api.programs.forget(props.program.token);
   });
   return (
-    <ui.Section title="G'MIC program">
+    <ui.Section title={t("G'MIC program")}>
       <ui.Stack gap={6}>
         {props.program ? (
           <>
@@ -55,10 +56,10 @@ export function ProgramSection(props: { deps: CommandDeps; program: KeptProgram 
             </div>
             <ui.Row gap={6} wrap>
               <ui.Button size="sm" onClick={choose}>
-                Change…
+                {t("Change…")}
               </ui.Button>
               <ui.Button size="sm" variant="ghost" onClick={forget}>
-                Forget
+                {t("Forget")}
               </ui.Button>
             </ui.Row>
           </>
@@ -81,26 +82,27 @@ const openInBrowser = (url: string) => void window.open(url, "_blank", "noopener
 /** How to get the gmic program on this platform, then find or choose it. */
 export function SetUpSteps(props: { find(): void; choose(): void }) {
   const ui = api.ui;
+  const t = api.i18n.useT();
   const platform = React.useMemo(currentPlatform, []);
   const [note, setNote] = React.useState<string | null>(null);
   const [copied, setCopied] = React.useState(false);
   const steps = { ...stepsStyle, fontSize: ui.tokens.textSm };
 
   const download = async () => {
-    setNote("Looking up the newest G'MIC…");
+    setNote(t("Looking up the newest G'MIC…"));
     const url = await windowsDownload((u) => api.network.fetch(u));
     openInBrowser(url);
     setNote(
       url === DOWNLOAD_PAGE
-        ? "gmic.eu's download page is open in your browser: get the command-line (CLI) zip for Windows."
-        : "Your browser is downloading the zip.",
+        ? t("gmic.eu's download page is open in your browser: get the command-line (CLI) zip for Windows.")
+        : t("Your browser is downloading the zip."),
     );
   };
   const copy = async () => {
     await navigator.clipboard.writeText(HOMEBREW_COMMAND);
     setCopied(true);
   };
-  const intro = <ui.Text tone="muted">G'MIC is a free program, from gmic.eu, that this panel runs. Set it up once:</ui.Text>;
+  const intro = <ui.Text tone="muted">{t("G'MIC is a free program, from gmic.eu, that this panel runs. Set it up once:")}</ui.Text>;
 
   if (platform === "windows") {
     return (
@@ -109,18 +111,18 @@ export function SetUpSteps(props: { find(): void; choose(): void }) {
         <ol style={steps}>
           <li>
             <ui.Button size="sm" variant="primary" onClick={() => void download()}>
-              Download G'MIC
+              {t("Download G'MIC")}
             </ui.Button>
           </li>
-          <li>Unzip it into a folder you keep, such as Documents\G'MIC.</li>
+          <li>{t("Unzip it into a folder you keep, such as Documents\\G'MIC.")}</li>
           <li>
-            Choose gmic.exe in that folder.
+            {t("Choose gmic.exe in that folder.")}
             <ui.Row gap={6} wrap>
               <ui.Button size="sm" onClick={props.choose}>
-                Choose…
+                {t("Choose…")}
               </ui.Button>
               <ui.Button size="sm" variant="ghost" onClick={props.find}>
-                Find G'MIC
+                {t("Find G'MIC")}
               </ui.Button>
             </ui.Row>
           </li>
@@ -136,29 +138,29 @@ export function SetUpSteps(props: { find(): void; choose(): void }) {
         {intro}
         <ol style={steps}>
           <li>
-            Install it with Homebrew: in the Terminal app, run
+            {t("Install it with Homebrew: in the Terminal app, run")}
             <ui.Row gap={6}>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <ui.TextArea mono readOnly rows={1} aria-label="Homebrew command" value={HOMEBREW_COMMAND} onChange={() => {}} />
+                <ui.TextArea mono readOnly rows={1} aria-label={t("Homebrew command")} value={HOMEBREW_COMMAND} onChange={() => {}} />
               </div>
               <ui.Button size="sm" variant="ghost" onClick={() => void copy()}>
-                {copied ? "Copied" : "Copy"}
+                {copied ? t("Copied") : t("Copy")}
               </ui.Button>
             </ui.Row>
           </li>
           <li>
-            Then find it here.
+            {t("Then find it here.")}
             <ui.Row gap={6} wrap>
               <ui.Button size="sm" variant="primary" onClick={props.find}>
-                Find G'MIC
+                {t("Find G'MIC")}
               </ui.Button>
               <ui.Button size="sm" onClick={props.choose}>
-                Choose…
+                {t("Choose…")}
               </ui.Button>
             </ui.Row>
           </li>
         </ol>
-        <ui.Text tone="muted">No Homebrew yet? It installs from brew.sh.</ui.Text>
+        <ui.Text tone="muted">{t("No Homebrew yet? It installs from brew.sh.")}</ui.Text>
       </ui.Stack>
     );
   }
@@ -167,18 +169,18 @@ export function SetUpSteps(props: { find(): void; choose(): void }) {
     <ui.Stack gap={6}>
       {intro}
       <ol style={steps}>
-        <li>Install your distribution's gmic package, such as sudo apt install gmic or sudo dnf install gmic.</li>
+        <li>{t("Install your distribution's gmic package, such as {apt} or {dnf}.", { apt: "sudo apt install gmic", dnf: "sudo dnf install gmic" })}</li>
         <li>
-          Then find it here.
+          {t("Then find it here.")}
           <ui.Row gap={6} wrap>
             <ui.Button size="sm" variant="primary" onClick={props.find}>
-              Find G'MIC
+              {t("Find G'MIC")}
             </ui.Button>
             <ui.Button size="sm" onClick={props.choose}>
-              Choose…
+              {t("Choose…")}
             </ui.Button>
             <ui.Button size="sm" variant="ghost" onClick={() => openInBrowser(DOWNLOAD_PAGE)}>
-              Download page
+              {t("Download page")}
             </ui.Button>
           </ui.Row>
         </li>

@@ -24,6 +24,7 @@ export function previewEdge(settings: { get<T>(key: string, fallback: T): T }, s
 
 function FiltersSection(props: { deps: CommandDeps }) {
   const ui = api.ui;
+  const t = api.i18n.useT();
   const catalogue = useShared((s) => s.catalogue);
   const problem = useShared((s) => s.problem);
   const loading = useShared((s) => s.loading);
@@ -31,20 +32,22 @@ function FiltersSection(props: { deps: CommandDeps }) {
   const hint = loading
     ? undefined
     : catalogue
-      ? `${count} filters${catalogue.version ? `, for G'MIC ${catalogue.version}` : ""}.`
+      ? catalogue.version
+        ? t("{count} filters, for G'MIC {version}.", { count, version: catalogue.version })
+        : t("{count} filters.", { count })
       : problem
         ? problem.needsUpdate
-          ? "G'MIC's filter list comes with its update, which hasn't been downloaded yet."
+          ? t("G'MIC's filter list comes with its update, which hasn't been downloaded yet.")
           : problem.text
         : undefined;
   return (
-    <ui.Section title="Filters">
+    <ui.Section title={t("Filters")}>
       <ui.Stack gap={6}>
-        {loading && <ui.ProgressBar indeterminate label="Reading G'MIC's filters…" />}
+        {loading && <ui.ProgressBar indeterminate label={t("Reading G'MIC's filters…")} />}
         <ui.Field hint={hint}>
           <ui.Row gap={6}>
             <ui.Button size="sm" disabled={loading} onClick={() => void loadCatalogue(props.deps, true)}>
-              {catalogue ? "Update filters" : "Download filters"}
+              {catalogue ? t("Update filters") : t("Download filters")}
             </ui.Button>
           </ui.Row>
         </ui.Field>
@@ -55,13 +58,14 @@ function FiltersSection(props: { deps: CommandDeps }) {
 
 function SizeField(props: { label: string; hint: string; value: string; options: readonly { value: string; label: string }[]; onChange(v: string): void }) {
   const ui = api.ui;
+  const t = api.i18n.useT();
   const [value, setValue] = React.useState(props.value);
   return (
-    <ui.Field label={props.label} hint={props.hint}>
+    <ui.Field label={t(props.label)} hint={t(props.hint)}>
       <ui.Select
-        ariaLabel={props.label}
+        ariaLabel={t(props.label)}
         value={value}
-        options={props.options.map((o) => ({ ...o }))}
+        options={props.options.map((o) => ({ ...o, label: t(o.label) }))}
         onChange={(v) => {
           setValue(v);
           props.onChange(v);
@@ -73,6 +77,7 @@ function SizeField(props: { label: string; hint: string; value: string; options:
 
 export function GmicPreferences(props: { deps: CommandDeps }) {
   const ui = api.ui;
+  const t = api.i18n.useT();
   const { program, version, refresh } = useProgram(props.deps);
   if (program === undefined) return null;
   return (
@@ -87,7 +92,7 @@ export function GmicPreferences(props: { deps: CommandDeps }) {
         }}
       />
       {program && <FiltersSection deps={props.deps} />}
-      <ui.Section title="Preview">
+      <ui.Section title={t("Preview")}>
         <SizeField
           label="Preview size"
           hint="How large a picture G'MIC previews in Develop. Smaller is faster; exports always run at full size."
@@ -96,7 +101,7 @@ export function GmicPreferences(props: { deps: CommandDeps }) {
           onChange={(v) => api.settings.set(PREVIEW_SIZE_KEY, v)}
         />
       </ui.Section>
-      <ui.Section title="gmic command">
+      <ui.Section title={t("gmic command")}>
         <SizeField
           label="Render at"
           hint="The size the gmic command in the Terminal and at the command line runs at, each result saved beside its photo."

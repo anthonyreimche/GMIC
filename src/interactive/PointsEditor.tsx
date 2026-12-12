@@ -33,6 +33,7 @@ function ColourControl(props: { label: string; value: readonly number[]; onChang
 export function pointsPanel(kind: PointsKind) {
   return function PointsPanel(props: EditorProps & { id: string }) {
     const ui = api.ui;
+    const t = api.i18n.useT();
     const [placing, setPlacing] = usePlacing(props.id);
     const brush = useShared((s) => s.brush);
     const points = readPoints(props.data, SIZE[kind]);
@@ -47,14 +48,14 @@ export function pointsPanel(kind: PointsKind) {
             aria-pressed={placing}
             title={
               placing
-                ? "Esc when done."
+                ? t("Esc when done.")
                 : kind === "warp"
-                  ? "Press on what to move and drag it where it goes. Drag a keypoint to change it; double-click it to remove it."
-                  : "Press on the photo to place the colour below there; drag a point to move it, double-click it to remove it."
+                  ? t("Press on what to move and drag it where it goes. Drag a keypoint to change it; double-click it to remove it.")
+                  : t("Press on the photo to place the colour below there; drag a point to move it, double-click it to remove it.")
             }
             onClick={() => setPlacing(!placing)}
           >
-            {placing ? "Done" : kind === "warp" ? "Add keypoints on the photo" : "Place colours on the photo"}
+            {placing ? t("Done") : kind === "warp" ? t("Add keypoints on the photo") : t("Place colours on the photo")}
           </ui.Button>
           {points.length > 0 && (
             <ui.Button
@@ -65,19 +66,19 @@ export function pointsPanel(kind: PointsKind) {
                 props.commit(`${props.name}: ${noun} cleared`);
               }}
             >
-              Clear
+              {t("Clear")}
             </ui.Button>
           )}
         </ui.Row>
         {kind === "colour" && (
-          <ColourControl label="Colour to place" value={brush} onChange={(rgb) => shared().setState({ brush: rgb })} />
+          <ColourControl label={t("Colour to place")} value={brush} onChange={(rgb) => shared().setState({ brush: rgb })} />
         )}
         {kind === "colour" &&
           points.map((p, i) => (
             <ui.Row key={i} gap={6}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <ColourControl
-                  label={`Colour ${i + 1}`}
+                  label={t("Colour {number}", { number: i + 1 })}
                   value={p.slice(2)}
                   onChange={(rgb) => write(points.map((q, j) => (j === i ? [q[0], q[1], ...rgb] : q)))}
                   onCommit={() => props.commit(`${props.name}: colour`)}
@@ -86,7 +87,7 @@ export function pointsPanel(kind: PointsKind) {
               <ui.Button
                 size="sm"
                 variant="ghost"
-                aria-label={`Remove colour ${i + 1}`}
+                aria-label={t("Remove colour {number}", { number: i + 1 })}
                 onClick={() => {
                   write(points.filter((_, j) => j !== i));
                   props.commit(`${props.name}: colour removed`);
@@ -96,7 +97,7 @@ export function pointsPanel(kind: PointsKind) {
               </ui.Button>
             </ui.Row>
           ))}
-        {kind === "warp" && <ui.Text tone="muted">{points.length === 1 ? "1 keypoint" : `${points.length} keypoints`}</ui.Text>}
+        {kind === "warp" && <ui.Text tone="muted">{t("{count} keypoints", { count: points.length })}</ui.Text>}
       </ui.Stack>
     );
   };
@@ -104,6 +105,7 @@ export function pointsPanel(kind: PointsKind) {
 
 export function pointsCanvas(kind: PointsKind) {
   return function PointsCanvas(props: CanvasEditorProps & { id: string }) {
+    const t = api.i18n.useT();
     const root = React.useRef<HTMLDivElement>(null);
     const placing = useShared((s) => s.placing === props.id);
     const brush = useShared((s) => s.brush);
@@ -159,10 +161,10 @@ export function pointsCanvas(kind: PointsKind) {
               at={screen(p[0], p[1])}
               swatch={kind === "colour" ? hex(p.slice(2)) : undefined}
               hot={dragging === i}
-              label={`${props.name}: ${noun} ${i + 1}`}
+              label={kind === "warp" ? t("{name}: keypoint {number}", { name: props.name, number: i + 1 }) : t("{name}: colour {number}", { name: props.name, number: i + 1 })}
               role="slider"
               valueText={`${Math.round(p[0])} %, ${Math.round(p[1])} %`}
-              title="Drag to move; double-click to remove"
+              title={t("Drag to move; double-click to remove")}
               onPointerDown={(e) => {
                 e.stopPropagation();
                 e.currentTarget.setPointerCapture?.(e.pointerId);

@@ -41,6 +41,7 @@ function topCategories(catalogue: { categories: { name: string }[] }): string[] 
 
 function FiltersTab(props: { items: Item[]; category: string }) {
   const ui = api.ui;
+  const t = api.i18n.useT();
   const catalogue = useShared((s) => s.catalogue);
   const [search, setSearch] = React.useState("");
   const { category } = props;
@@ -55,9 +56,9 @@ function FiltersTab(props: { items: Item[]; category: string }) {
 
   return (
     <ui.Stack gap={6}>
-      <ui.TextInput value={search} placeholder={category === ALL ? "Search filters" : `Search ${category}`} aria-label="Search filters" onChange={setSearch} />
-      <ui.Text tone="muted">{found.length === 1 ? "1 filter" : `${found.length} filters`}</ui.Text>
-      <div role="list" aria-label="Filters" style={{ display: "grid", gap: 2 }}>
+      <ui.TextInput value={search} placeholder={category === ALL ? t("Search filters") : t("Search {category}", { category })} aria-label={t("Search filters")} onChange={setSearch} />
+      <ui.Text tone="muted">{t("{count} filters", { count: found.length })}</ui.Text>
+      <div role="list" aria-label={t("Filters")} style={{ display: "grid", gap: 2 }}>
         {listed.map((f, n) => {
           const item = installedAs(f);
           return (
@@ -67,29 +68,30 @@ function FiltersTab(props: { items: Item[]; category: string }) {
                 <ui.Text tone="muted">{f.category}</ui.Text>
               </div>
               {item ? (
-                <ui.Button size="sm" variant="ghost" aria-label={`Remove ${f.name}`} onClick={() => saveInstalled(uninstall(props.items, item.id))}>
-                  Remove
+                <ui.Button size="sm" variant="ghost" aria-label={t("Remove {name}", { name: f.name })} onClick={() => saveInstalled(uninstall(props.items, item.id))}>
+                  {t("Remove")}
                 </ui.Button>
               ) : !isAvailable(f) ? (
-                <ui.Text tone="muted" title="It only works in G'MIC's own window, which Safelight doesn't open.">
-                  Not available
+                <ui.Text tone="muted" title={t("It only works in G'MIC's own window, which Safelight doesn't open.")}>
+                  {t("Not available")}
                 </ui.Text>
               ) : (
-                <ui.Button size="sm" aria-label={`Install ${f.name}`} onClick={() => saveInstalled(installFilter(props.items, f))}>
-                  Install
+                <ui.Button size="sm" aria-label={t("Install {name}", { name: f.name })} onClick={() => saveInstalled(installFilter(props.items, f))}>
+                  {t("Install")}
                 </ui.Button>
               )}
             </div>
           );
         })}
       </div>
-      {found.length > MAX_LISTED && <ui.Text tone="muted">{found.length - MAX_LISTED} more: narrow the search.</ui.Text>}
+      {found.length > MAX_LISTED && <ui.Text tone="muted">{t("{count} more: narrow the search.", { count: found.length - MAX_LISTED })}</ui.Text>}
     </ui.Stack>
   );
 }
 
 function ScriptsTab(props: { items: Item[] }) {
   const ui = api.ui;
+  const t = api.i18n.useT();
   const scripts = props.items.filter((i): i is ScriptItem => i.kind === "script");
   const asked = useShared((s) => s.storeScript);
   const [selectedId, setSelectedId] = React.useState<string | null>(asked ?? scripts[0]?.id ?? null);
@@ -100,7 +102,7 @@ function ScriptsTab(props: { items: Item[] }) {
   const settings = selected ? scriptParams(selected.source).filter(isSettable).map((p) => p.name) : [];
 
   const add = () => {
-    const next = installScript(props.items, freeName(props.items, "New script"), NEW_SCRIPT);
+    const next = installScript(props.items, freeName(props.items, t("New script")), NEW_SCRIPT);
     saveInstalled(next);
     setSelectedId(next[next.length - 1].id);
   };
@@ -110,41 +112,41 @@ function ScriptsTab(props: { items: Item[] }) {
     <ui.Stack gap={8}>
       <ui.Row gap={6}>
         {scripts.length > 0 && (
-          <ui.Select ariaLabel="Script" value={selected?.id ?? ""} options={scripts.map((s) => ({ value: s.id, label: s.name }))} onChange={setSelectedId} />
+          <ui.Select ariaLabel={t("Script")} value={selected?.id ?? ""} options={scripts.map((s) => ({ value: s.id, label: s.name }))} onChange={setSelectedId} />
         )}
         <ui.Button
           size="sm"
-          title="A script is G'MIC words run on the photo, each a Develop panel of its own. #@gui lines give it settings, which reach it as $1, $2 and on."
+          title={t("A script is G'MIC words run on the photo, each a Develop panel of its own. #@gui lines give it settings, which reach it as $1, $2 and on.")}
           onClick={add}
         >
-          New script
+          {t("New script")}
         </ui.Button>
         {selected && (
           <ui.Button size="sm" variant="ghost" onClick={() => saveInstalled(uninstall(props.items, selected.id))}>
-            Delete
+            {t("Delete")}
           </ui.Button>
         )}
       </ui.Row>
       {selected && (
         <>
-          <ui.Field label="Name">
+          <ui.Field label={t("Name")}>
             <ui.TextInput
-              aria-label="Script name"
+              aria-label={t("Script name")}
               value={selected.name}
               onChange={(name) => update({ name })}
-              onBlur={() => update({ name: freeName(props.items, selected.name.trim() || "Script", selected.id) })}
+              onBlur={() => update({ name: freeName(props.items, selected.name.trim() || t("Script"), selected.id) })}
             />
           </ui.Field>
           <ui.TextArea
             mono
             rows={20}
-            aria-label="Script source"
-            title="Changes show in Develop as you type."
+            aria-label={t("Script source")}
+            title={t("Changes show in Develop as you type.")}
             spellCheck={false}
             value={selected.source}
             onChange={(source) => update({ source })}
           />
-          <ui.Text tone="muted">{settings.length > 0 ? `Settings: ${settings.join(", ")}.` : "No settings."}</ui.Text>
+          <ui.Text tone="muted">{settings.length > 0 ? t("Settings: {names}.", { names: settings.join(", ") }) : t("No settings.")}</ui.Text>
         </>
       )}
     </ui.Stack>
@@ -156,6 +158,7 @@ const gripStyle = { cursor: "grab", touchAction: "none", padding: "0 4px", opaci
 
 function InstalledTab(props: { items: Item[] }) {
   const ui = api.ui;
+  const t = api.i18n.useT();
   const list = React.useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = React.useState<{ id: string; to: number } | null>(null);
   const move = (id: string, to: number) => saveInstalled(moveItem(props.items, id, to));
@@ -172,18 +175,18 @@ function InstalledTab(props: { items: Item[] }) {
   if (props.items.length === 0) {
     return (
       <ui.Stack gap={6}>
-        <ui.Text tone="muted">Nothing installed yet. Install filters, or write a script, and each becomes a Develop panel.</ui.Text>
+        <ui.Text tone="muted">{t("Nothing installed yet. Install filters, or write a script, and each becomes a Develop panel.")}</ui.Text>
       </ui.Stack>
     );
   }
   return (
     <ui.Stack gap={6}>
-      <div ref={list} role="list" aria-label="Installed" title="They apply in this order, top first.">
+      <div ref={list} role="list" aria-label={t("Installed")} title={t("They apply in this order, top first.")}>
         {props.items.map((item, i) => (
           <div key={item.id} data-row role="listitem" style={{ ...rowStyle, opacity: dragging?.id === item.id ? 0.5 : 1 }}>
             <span
               aria-hidden
-              title="Drag to reorder"
+              title={t("Drag to reorder")}
               style={gripStyle}
               onPointerDown={(e) => {
                 e.currentTarget.setPointerCapture(e.pointerId);
@@ -200,16 +203,16 @@ function InstalledTab(props: { items: Item[] }) {
             </span>
             <div style={nameStyle}>
               <ui.Text>{item.name}</ui.Text>
-              {item.kind === "script" && <ui.Badge>script</ui.Badge>}
+              {item.kind === "script" && <ui.Badge>{t("script")}</ui.Badge>}
             </div>
-            <ui.Button size="sm" variant="ghost" aria-label={`Move ${item.name} up`} disabled={i === 0} onClick={() => move(item.id, i - 1)}>
+            <ui.Button size="sm" variant="ghost" aria-label={t("Move {name} up", { name: item.name })} disabled={i === 0} onClick={() => move(item.id, i - 1)}>
               ↑
             </ui.Button>
-            <ui.Button size="sm" variant="ghost" aria-label={`Move ${item.name} down`} disabled={i === props.items.length - 1} onClick={() => move(item.id, i + 1)}>
+            <ui.Button size="sm" variant="ghost" aria-label={t("Move {name} down", { name: item.name })} disabled={i === props.items.length - 1} onClick={() => move(item.id, i + 1)}>
               ↓
             </ui.Button>
-            <ui.Button size="sm" variant="ghost" aria-label={`Remove ${item.name}`} onClick={() => saveInstalled(uninstall(props.items, item.id))}>
-              Remove
+            <ui.Button size="sm" variant="ghost" aria-label={t("Remove {name}", { name: item.name })} onClick={() => saveInstalled(uninstall(props.items, item.id))}>
+              {t("Remove")}
             </ui.Button>
           </div>
         ))}
@@ -220,18 +223,19 @@ function InstalledTab(props: { items: Item[] }) {
 
 function FilterList(props: { deps: CommandDeps }) {
   const ui = api.ui;
+  const t = api.i18n.useT();
   const catalogue = useShared((s) => s.catalogue);
   const problem = useShared((s) => s.problem);
   const loading = useShared((s) => s.loading);
   React.useEffect(ensureCatalogue, []);
-  if (loading) return <ui.ProgressBar indeterminate label="Reading G'MIC's filters…" />;
+  if (loading) return <ui.ProgressBar indeterminate label={t("Reading G'MIC's filters…")} />;
   if (problem || !catalogue) {
     return (
       <ui.Stack gap={6}>
-        <ui.Text tone="muted">{problem?.needsUpdate ? "G'MIC's filter list comes with its update, which hasn't been downloaded yet." : (problem?.text ?? "")}</ui.Text>
+        <ui.Text tone="muted">{problem?.needsUpdate ? t("G'MIC's filter list comes with its update, which hasn't been downloaded yet.") : (problem?.text ?? "")}</ui.Text>
         <ui.Row gap={6}>
           <ui.Button size="sm" variant={problem?.needsUpdate ? "primary" : undefined} onClick={() => void loadCatalogue(props.deps, problem?.needsUpdate === true)}>
-            {problem?.needsUpdate ? "Download filters" : "Try again"}
+            {problem?.needsUpdate ? t("Download filters") : t("Try again")}
           </ui.Button>
         </ui.Row>
       </ui.Stack>
@@ -247,6 +251,7 @@ const indent = { ...railItem, paddingLeft: 18 } as const;
 /** The store's left rail: its three parts, and Filters' categories. */
 function Rail(props: { tab: StoreTab; category: string; installed: number; onCategory(c: string): void }) {
   const ui = api.ui;
+  const t = api.i18n.useT();
   const catalogue = useShared((s) => s.catalogue);
   const go = (tab: StoreTab) => shared().setState({ storeTab: tab, storeScript: null });
   const tabButton = (tab: StoreTab, label: string) => (
@@ -259,7 +264,7 @@ function Rail(props: { tab: StoreTab; category: string; installed: number; onCat
   );
   return (
     <div role="tablist" aria-orientation="vertical" style={railStyle}>
-      {tabButton("filters", "Filters")}
+      {tabButton("filters", t("Filters"))}
       {props.tab === "filters" &&
         catalogue &&
         topCategories(catalogue).map((c) => (
@@ -267,8 +272,8 @@ function Rail(props: { tab: StoreTab; category: string; installed: number; onCat
             {c}
           </ui.Button>
         ))}
-      {tabButton("scripts", "Scripts")}
-      {tabButton("installed", `Installed (${props.installed})`)}
+      {tabButton("scripts", t("Scripts"))}
+      {tabButton("installed", t("Installed ({count})", { count: props.installed }))}
     </div>
   );
 }

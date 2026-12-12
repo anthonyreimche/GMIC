@@ -6,6 +6,7 @@ import { OWN_EFFECT_LEFT_OUT, useHsl } from "./colour";
 
 function ColourControl(props: { name: string; value: number[]; onChange(v: number[]): void; onCommit(): void }) {
   const ui = api.ui;
+  const t = api.i18n.useT();
   const [hsl, change] = useHsl(props.value);
   const alpha = props.value.length > 3 ? props.value[3] : null;
   return (
@@ -26,13 +27,13 @@ function ColourControl(props: { name: string; value: number[]; onChange(v: numbe
       </div>
       {alpha !== null && (
         <>
-          <ui.Text tone="muted">Opacity</ui.Text>
+          <ui.Text tone="muted">{t("Opacity")}</ui.Text>
           <ui.NumberInput
             value={alpha}
             min={0}
             max={255}
             width="4.5em"
-            aria-label={`${props.name} opacity`}
+            aria-label={t("{name} opacity", { name: props.name })}
             onBlur={props.onCommit}
             onChange={(a) => props.onChange([...props.value.slice(0, 3), Math.max(0, Math.min(255, a))])}
           />

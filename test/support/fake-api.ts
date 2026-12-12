@@ -5,6 +5,7 @@
 
 import * as React from "react";
 import { create, type StoreApi, type UseBoundStore } from "zustand";
+import english from "../../locales/en.json";
 import type {
   CanvasTool,
   CatalogPhoto,
@@ -183,6 +184,21 @@ export interface Rig {
   downloadPage: string | null;
   fetched: string[];
   openPhoto(photo: CatalogPhoto | null): void;
+  /** Every key the extension asked api.i18n for, in any language. */
+  asked: Set<string>;
+}
+
+/** A plural message: one text per plural category, picked by `count`. */
+export type Message = string | ({ other: string } & Partial<Record<Intl.LDMLPluralRule, string>>);
+
+/** Fills `{name}` placeholders and picks a plural form the way core does. */
+function format(message: Message, values: Readonly<Record<string, string | number>> | undefined, language: string): string {
+  const count = values?.count;
+  const text =
+    typeof message === "string"
+      ? message
+      : (typeof count === "number" ? message[new Intl.PluralRules(language).select(count)] : undefined) ?? message.other;
+  return text.replace(/\{(\w+)\}/g, (token, name: string) => (values?.[name] === undefined ? token : String(values[name])));
 }
 
 export const PHOTO = { id: "p1", filename: "IMG_1.CR3", copyName: null } as unknown as CatalogPhoto;
@@ -195,7 +211,13 @@ export function png16(): Uint8Array {
   return b;
 }
 
-export function fakeApi(): Rig {
+/** `messages`: the language's table; English reads en.json's plural forms. */
+export function fakeApi({ language = "en", messages = english as Record<string, Message> } = {}): Rig {
+  const asked = new Set<string>();
+  const t = (key: string, values?: Readonly<Record<string, string | number>>): string => {
+    asked.add(key);
+    return format(messages[key] ?? key, values, language);
+  };
   const curveEditors = new Map<string, NodeCurveEditorProps>();
   const settings = new Map<string, unknown>();
   const listeners = new Set<(key: string, value: unknown) => void>();
@@ -259,12 +281,14 @@ export function fakeApi(): Rig {
     downloadPage: null,
     fetched: [],
     openPhoto: (photo) => develop.setState({ photoId: photo?.id ?? null }),
+    asked,
   };
 
   const members = {
     version: 1,
     extensionId: "gmic",
     react: React,
+    i18n: { t, useT: () => t, language: () => language, useLanguage: () => language, onChange: () => () => {} },
     registerPanel: (c: PanelContribution) => void rig.panels.push(c),
     unregisterPanel: (id: string) => void rig.unregistered.push(id),
     registerProcessingStage: (c: ProcessingStageContribution) => void rig.stages.push(c),

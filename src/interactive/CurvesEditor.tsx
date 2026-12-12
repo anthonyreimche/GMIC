@@ -8,8 +8,6 @@ import { React, api } from "../rt";
 import type { EditorProps } from "./editors";
 import { COLOR_SPACE, CURVE_CHANNELS, IDENTITY, MIN_GAP, curveAt, readCurves, type Curve } from "./models";
 
-const TIP = "Drag a point to move it, drag on the curve to add one, right-click a point to remove it, double-click to reset the curve.";
-
 const nodesOf = (curve: Curve): CurvePoint[] => Array.from({ length: curve.length / 2 }, (_, i) => ({ x: curve[i * 2] / 100, y: curve[i * 2 + 1] / 100 }));
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
@@ -25,6 +23,7 @@ function curveOf(nodes: readonly CurvePoint[], prev: Curve): Curve | null {
 
 export function CurvesEditor(props: EditorProps) {
   const ui = api.ui;
+  const t = api.i18n.useT();
   const { NodeCurveEditor } = api.components;
   const [channel, setChannel] = React.useState(0);
   /** Whether the gesture changed anything, so a bare click adds no undo step. */
@@ -45,10 +44,10 @@ export function CurvesEditor(props: EditorProps) {
 
   return (
     <ui.Stack gap={6}>
-      <ui.SegmentedControl size="sm" value={String(shown)} onChange={(v) => setChannel(Number(v))} options={labels.map((label, i) => ({ value: String(i), label }))} />
-      <div title={TIP}>
+      <ui.SegmentedControl size="sm" value={String(shown)} onChange={(v) => setChannel(Number(v))} options={labels.map((label, i) => ({ value: String(i), label: t(label) }))} />
+      <div title={t("Drag a point to move it, drag on the curve to add one, right-click a point to remove it, double-click to reset the curve.")}>
         <NodeCurveEditor
-          label={`${labels[shown]} curve`}
+          label={t("{channel} curve", { channel: t(labels[shown]) })}
           nodes={nodesOf(curve)}
           evaluate={(x) => clamp(curveAt(latest.current, x * 100) / 100, 0, 1)}
           minGap={MIN_GAP / 100}
@@ -79,7 +78,7 @@ export function CurvesEditor(props: EditorProps) {
             props.commit(`${step} reset`);
           }}
         >
-          Reset curve
+          {t("Reset curve")}
         </ui.Button>
       </ui.Row>
     </ui.Stack>
