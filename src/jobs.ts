@@ -2,7 +2,7 @@
 
 import type { Catalogue, Filter, SettingsFile } from "./gmic/catalogue";
 import { filterOf, findFilter } from "./gmic/catalogue";
-import { argList, argSlots, defaultsOf, isSettable, valuesFromAssignments, type Param, type ParamValue, type ParamValues, type SettableParam } from "./gmic/params";
+import { argList, argSlots, defaultsOf, isSettable, keyOf, valuesFromAssignments, type Param, type ParamValue, type ParamValues, type SettableParam } from "./gmic/params";
 import { scriptParams, type Job } from "./gmic/script";
 import { findScript, type Script } from "./scripts";
 import { enabledSteps, type Item, type Stack } from "./stack";
@@ -72,7 +72,7 @@ function fits(p: SettableParam, v: ParamValue | undefined): boolean {
 /** The defaults, with each stored value that still fits its setting. */
 export function stepValues(params: readonly Param[], stored: ParamValues): ParamValues {
   const values = defaultsOf(params);
-  for (const p of params) if (isSettable(p) && fits(p, stored[p.name])) values[p.name] = stored[p.name];
+  for (const p of params) if (isSettable(p) && fits(p, stored[keyOf(p)])) values[keyOf(p)] = stored[keyOf(p)];
   return values;
 }
 
@@ -82,7 +82,7 @@ import type { PointMap } from "./interactive/editors";
 function mapPoints(params: readonly Param[], values: ParamValues, map: PointMap | undefined): ParamValues {
   if (!map) return values;
   const out = { ...values };
-  for (const p of params) if (p.kind === "point" && isNumbers(out[p.name], 2)) out[p.name] = map(out[p.name] as number[]);
+  for (const p of params) if (p.kind === "point" && isNumbers(out[keyOf(p)], 2)) out[keyOf(p)] = map(out[keyOf(p)] as number[]);
   return out;
 }
 

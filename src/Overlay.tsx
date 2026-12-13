@@ -9,6 +9,7 @@ import type { CommandDeps } from "./command";
 import { filterOf } from "./gmic/catalogue";
 import { gmicVars } from "./gmic/script";
 import { needsWholePhoto, stepJobs, stepParams, stepValues } from "./jobs";
+import { keyOf } from "./gmic/params";
 import { PreviewController, textureEdge, type Area, type PreviewIO } from "./preview";
 import { PREVIEW_SIZE_KEY, previewEdge } from "./Prefs";
 import { snapPercent } from "./ParamControls";
@@ -165,12 +166,13 @@ function Handles(props: { item: Item; image: OverlayRect }) {
     <div ref={root} style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
       <svg style={{ position: "absolute", inset: 0, width: "100%", height: "100%", overflow: "visible", pointerEvents: "none" }}>
         {points.map((p) => {
-          const [x, y] = values[p.name] as number[];
+          const key = keyOf(p);
+          const [x, y] = values[key] as number[];
           return (
             <HandleDot
-              key={p.name}
+              key={key}
               at={{ x: props.image.x + (x / 100) * props.image.w, y: props.image.y + (y / 100) * props.image.h }}
-              hot={dragging === p.name}
+              hot={dragging === key}
               label={`${props.item.name}: ${p.name}`}
               role="slider"
               valueText={`${Math.round(x)} %, ${Math.round(y)} %`}
@@ -178,12 +180,12 @@ function Handles(props: { item: Item; image: OverlayRect }) {
               onPointerDown={(e) => {
                 e.stopPropagation();
                 e.currentTarget.setPointerCapture(e.pointerId);
-                setDragging(p.name);
+                setDragging(key);
               }}
-              onPointerMove={(e) => dragging === p.name && set(p.name, e)}
+              onPointerMove={(e) => dragging === key && set(key, e)}
               onPointerUp={(e) => {
-                if (dragging !== p.name) return;
-                set(p.name, e);
+                if (dragging !== key) return;
+                set(key, e);
                 setDragging(null);
                 void api.stores.useDevelopStore.getState().commitEdit(`G'MIC: ${props.item.name}: ${p.name.toLowerCase()}`);
               }}

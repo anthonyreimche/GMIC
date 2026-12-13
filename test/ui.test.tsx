@@ -288,6 +288,28 @@ describe("a filter's panel", () => {
     expect((screen.getByLabelText("Iterations") as HTMLInputElement).step).toBe("1");
   });
 
+  it("heads each group of settings G'MIC titles, and moves a repeated setting on its own", async () => {
+    const source = [
+      "#@gui : sep = separator()",
+      '#@gui : note = note{"<small><b>Starting parameters:</b></small>"}',
+      "#@gui : Density = int(30,1,256)",
+      "#@gui : sep = separator()",
+      '#@gui : note = note{"<small><b>Ending parameters:</b></small>"}',
+      "#@gui : Density = int(40,1,256)",
+      "blur $1",
+    ].join("\n");
+    start([{ id: "b1", kind: "script", name: "Bokeh", source }]);
+    mountPanel("gmic.f.b1");
+    expect(await screen.findByText("Starting parameters")).toBeTruthy();
+    expect(screen.getByText("Ending parameters")).toBeTruthy();
+    const [first, second] = screen.getAllByLabelText("Density") as HTMLInputElement[];
+    expect([first.value, second.value]).toEqual(["30", "40"]);
+    fireEvent.change(second, { target: { value: "90" } });
+    const values = (rig.develop.getState().paramBag["gmic.f.b1"] as { values: Record<string, number> }).values;
+    expect(values).toEqual({ "Density#2": 90 });
+    expect([first.value, second.value]).toEqual(["30", "90"]);
+  });
+
   it("groups consecutive sliders tightly, as the core panels do", async () => {
     start([UNSHARP]);
     mountPanel("gmic.f.u1");

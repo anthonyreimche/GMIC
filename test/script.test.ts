@@ -58,7 +58,32 @@ describe("commandFile", () => {
   });
 });
 
+const TWO_PHASES = [
+  "#@gui : Seed = int(0,0,9)",
+  "#@gui : sep = separator()",
+  '#@gui : note = note{"<small><b>Starting parameters:</b></small>"}',
+  "#@gui : Density = int(30,1,256)",
+  "#@gui : sep = separator()",
+  '#@gui : note = note{"<small><b>Ending parameters:</b></small>"}',
+  "#@gui : Density = int(40,1,256)",
+  '#@gui : note = note("<b>Description:</b> Read this first.")',
+  "blur $1",
+].join("\n");
+
 describe("scriptParams", () => {
+  it("keys a setting that repeats an earlier one's name apart from it, and reads a bold-only note as a heading", () => {
+    expect(scriptParams(TWO_PHASES)).toEqual([
+      { kind: "int", name: "Seed", pos: 1, default: 0, min: 0, max: 9 },
+      { kind: "separator" },
+      { kind: "heading", text: "Starting parameters" },
+      { kind: "int", name: "Density", pos: 2, default: 30, min: 1, max: 256 },
+      { kind: "separator" },
+      { kind: "heading", text: "Ending parameters" },
+      { kind: "int", name: "Density", key: "Density#2", pos: 3, default: 40, min: 1, max: 256 },
+      { kind: "note", text: "Description: Read this first." },
+    ]);
+  });
+
   it("reads #@gui parameter lines in G'MIC-Qt's own syntax", () => {
     const source = [
       "#@gui My Look : main",

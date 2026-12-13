@@ -8,7 +8,7 @@ import { ParamControls } from "./ParamControls";
 import { itemKey, readState, statePatch, withData, withValue, type Item, type ItemState } from "./stack";
 import { editorFor } from "./interactive";
 import { ensureCatalogue, openStore, shared, useInstalled, useShared } from "./state";
-import type { ParamValue } from "./gmic/params";
+import { isSettable, keyOf, type ParamValue } from "./gmic/params";
 import { filterOf } from "./gmic/catalogue";
 
 function write(id: string, state: ItemState): void {
@@ -71,7 +71,8 @@ function Body(props: { item: Item }) {
 
   const editor = filter?.interactive ? editorFor(filter.command) : undefined;
   const shownParams = editor ? params.filter((p) => "name" in p && editor.settings.includes(p.name)) : params;
-  const change = (name: string, value: ParamValue) => write(item.id, withValue(readCurrent(item.id), name, value));
+  const change = (key: string, value: ParamValue) => write(item.id, withValue(readCurrent(item.id), key, value));
+  const nameOf = (key: string) => params.filter(isSettable).find((p) => keyOf(p) === key)?.name ?? key;
   const notes = shownParams.flatMap((p) => (p.kind === "note" && p.text ? [p.text] : [])).join("\n\n");
   const previewScale = editor?.previewScale ?? filter?.previewScale ?? "any";
   const scale = previewScale !== "any" ? previewScale : null;
@@ -108,7 +109,7 @@ function Body(props: { item: Item }) {
           </ui.Row>
         )}
       </ui.Row>
-      <ParamControls params={shownParams} values={values} onChange={change} onCommit={(name) => commit(`${item.name}: ${name.toLowerCase()}`, valueText(stepValues(params, readCurrent(item.id)?.values ?? {})[name]))} />
+      <ParamControls params={shownParams} values={values} onChange={change} onCommit={(key) => commit(`${item.name}: ${nameOf(key).toLowerCase()}`, valueText(stepValues(params, readCurrent(item.id)?.values ?? {})[key]))} />
       {editor?.Panel && filter && (
         <editor.Panel
           id={item.id}

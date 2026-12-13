@@ -83,7 +83,7 @@ function colour(args: string[]): number[] {
 
 const unquoted = (s: string) => (s.length >= 2 && s.startsWith('"') && s.endsWith('"') ? s.slice(1, -1) : s);
 
-function toParam(name: string, type: string, args: string[], pos: number, inner: string): { param: Param; slots: number } | null {
+function toParam(name: string, type: string, args: string[], pos: number, inner: string): { param: Extract<Param, { pos: number }>; slots: number } | null {
   switch (type) {
     case "float":
     case "int":
@@ -121,12 +121,22 @@ function toParam(name: string, type: string, args: string[], pos: number, inner:
   }
 }
 
+/** A note whose whole text is bold, short, and only styled around: G'MIC's
+ *  way of titling the settings that follow ("Starting parameters:"). */
+const HEADING = /^\s*"?\s*(?:<(?:small|i|u|font[^>]*|span[^>]*)>\s*)*<b>([^<]{1,60})<\/b>(?:\s*<\/(?:small|i|u|font|span)>)*\s*"?\s*$/i;
+
+function noteParam(raw: string): Param {
+  const heading = HEADING.exec(raw);
+  return heading ? { kind: "heading", text: plain(heading[1]).replace(/\s*:$/, "") } : { kind: "note", text: plain(raw) };
+}
+
 const ENTRY_HEAD = /\s*,?\s*([^=,]+?)\s*=\s*[_~]*([A-Za-z]+)\s*([([{])/y;
 
 /** The settings the `#@gui :` lines describe, numbered by argument position.
  *  Kinds G'MIC-Qt knows but this can't show are left out. */
 export function guiParams(lines: readonly string[]): Param[] {
   const params: Param[] = [];
+  const seen = new Map<string, number>();
   let pos = 1;
   for (const line of lines) {
     let at = 0;
@@ -142,12 +152,14 @@ export function guiParams(lines: readonly string[]): Param[] {
       const name = plain(rawName);
       at = end + 1;
       if (type === "separator") params.push({ kind: "separator" });
-      else if (type === "note") params.push({ kind: "note", text: plain(args.join(",")) });
+      else if (type === "note") params.push(noteParam(args.join(",")));
       else if (type === "link") params.push({ kind: "link", name: args.length > 1 ? plain(args[args.length - 2]) : name, url: args[args.length - 1] ?? "" });
       else {
         const made = toParam(name, type, args, pos, inner);
         if (!made) continue;
-        params.push(made.param);
+        const count = (seen.get(name) ?? 0) + 1;
+        seen.set(name, count);
+        params.push(count > 1 ? { ...made.param, key: `${name}#${count}` } : made.param);
         pos += made.slots;
       }
     }

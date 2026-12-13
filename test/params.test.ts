@@ -35,6 +35,16 @@ describe("defaultsOf / argList", () => {
 });
 
 describe("valuesFromAssignments", () => {
+  it("tells settings that share a name apart by their key", () => {
+    const twice: Param[] = [
+      { kind: "int", name: "Density", pos: 1, default: 30, min: 1, max: 256 },
+      { kind: "int", name: "Density", key: "Density#2", pos: 2, default: 40, min: 1, max: 256 },
+    ];
+    expect(defaultsOf(twice)).toEqual({ Density: 30, "Density#2": 40 });
+    expect(argList(twice, valuesFromAssignments(twice, ["Density#2=7"]))).toBe("30,7");
+    expect(() => valuesFromAssignments(twice, ["Density=7"])).toThrow('"Density" could be Density or Density#2.');
+  });
+
   it("sets values by name, ignoring case and spaces, from Name=value words", () => {
     const values = valuesFromAssignments(PARAMS, ["radius=3", "iterations=4", "negativeeffect=on"]);
     expect(values["Spatial Radius"]).toBe(3);

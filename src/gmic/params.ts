@@ -1,32 +1,42 @@
 // A G'MIC filter's parameters, as G'MIC-Qt shows them, and the argument list
 // they make. `pos` is the parameter's first slot in the filter's arguments: a
-// colour takes three or four slots, a point two, the rest one.
+// colour takes three or four slots, a point two, the rest one. A value is
+// stored under the parameter's name; `key` stands in for it when an earlier
+// parameter of the filter already has that name (Bokeh's starting and ending
+// Density).
+
+type Slot = { name: string; key?: string; pos: number };
 
 export type Param =
-  | { kind: "float" | "int"; name: string; pos: number; default: number; min: number; max: number }
-  | { kind: "bool"; name: string; pos: number; default: boolean }
-  | { kind: "choice"; name: string; pos: number; default: number; choices: string[] }
-  | { kind: "color"; name: string; pos: number; default: number[] }
-  | { kind: "point"; name: string; pos: number; default: [number, number] }
-  | { kind: "text"; name: string; pos: number; default: string }
+  | (Slot & { kind: "float" | "int"; default: number; min: number; max: number })
+  | (Slot & { kind: "bool"; default: boolean })
+  | (Slot & { kind: "choice"; default: number; choices: string[] })
+  | (Slot & { kind: "color"; default: number[] })
+  | (Slot & { kind: "point"; default: [number, number] })
+  | (Slot & { kind: "text"; default: string })
   /** A slot the person can't set here (a file, folder, button or fixed value):
    *  passed as written. */
-  | { kind: "fixed"; name: string; pos: number; value: string }
+  | (Slot & { kind: "fixed"; value: string })
   | { kind: "note"; text: string }
+  /** A note that only titles the settings after it, up to the next separator. */
+  | { kind: "heading"; text: string }
   | { kind: "link"; name: string; url: string }
   | { kind: "separator" };
 
-export type SettableParam = Exclude<Param, { kind: "fixed" | "note" | "link" | "separator" }>;
+export type SettableParam = Exclude<Param, { kind: "fixed" | "note" | "heading" | "link" | "separator" }>;
 export type ParamValue = number | boolean | string | number[];
 export type ParamValues = Record<string, ParamValue>;
 
 export function isSettable(p: Param): p is SettableParam {
-  return p.kind !== "fixed" && p.kind !== "note" && p.kind !== "link" && p.kind !== "separator";
+  return p.kind !== "fixed" && p.kind !== "note" && p.kind !== "heading" && p.kind !== "link" && p.kind !== "separator";
 }
+
+/** Where a setting's value is stored. */
+export const keyOf = (p: SettableParam): string => p.key ?? p.name;
 
 export function defaultsOf(params: readonly Param[]): ParamValues {
   const values: ParamValues = {};
-  for (const p of params) if (isSettable(p)) values[p.name] = Array.isArray(p.default) ? [...p.default] : p.default;
+  for (const p of params) if (isSettable(p)) values[keyOf(p)] = Array.isArray(p.default) ? [...p.default] : p.default;
   return values;
 }
 
@@ -60,7 +70,7 @@ function clamp(n: number, min: number, max: number): number {
 function slotsOf(p: Param, values: ParamValues): string[] {
   if (p.kind === "fixed") return [p.value];
   if (!isSettable(p)) return [];
-  const v = values[p.name] ?? p.default;
+  const v = values[keyOf(p)] ?? p.default;
   switch (p.kind) {
     case "float":
       return [num(clamp(Number(v), p.min, p.max))];
@@ -96,6 +106,8 @@ const wordsOf = (s: string) => s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolea
 
 function matching(params: readonly SettableParam[], key: string): SettableParam[] {
   const k = squash(key);
+  const byKey = params.filter((p) => p.key !== undefined && squash(p.key) === k);
+  if (byKey.length > 0) return byKey;
   const exact = params.filter((p) => squash(p.name) === k);
   if (exact.length > 0) return exact;
   return params.filter((p) => squash(p.name).startsWith(k) || wordsOf(p.name).some((w) => w.startsWith(k)));
@@ -162,11 +174,11 @@ export function valuesFromAssignments(params: readonly Param[], words: readonly 
     const key = word.slice(0, eq);
     const found = matching(settable, key);
     if (found.length === 0) {
-      const names = settable.map((p) => p.name).join(", ");
+      const names = settable.map(keyOf).join(", ");
       throw new Error(`No parameter "${key}".${names ? ` It has: ${names}.` : " It has none."}`);
     }
-    if (found.length > 1) throw new Error(`"${key}" could be ${found.map((p) => p.name).join(" or ")}.`);
-    values[found[0].name] = parseValue(found[0], word.slice(eq + 1));
+    if (found.length > 1) throw new Error(`"${key}" could be ${found.map(keyOf).join(" or ")}.`);
+    values[keyOf(found[0])] = parseValue(found[0], word.slice(eq + 1));
   }
   return values;
 }

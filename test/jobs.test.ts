@@ -49,6 +49,18 @@ describe("stepJobs", () => {
     expect(stepJobs([filter({ Centre: [30, 60] })], catalogue, toWindow)).toEqual([{ kind: "line", line: "fx_unsharp 1.25,10,20,1", name: "Sharpen [Unsharp Mask]" }]);
   });
 
+  it("gives settings that share a name their own values", () => {
+    const source = "#@gui : Density = int(30,1,256)\n#@gui : Density = int(40,1,256)\nblur $1";
+    const step: Step = { id: "s", on: true, kind: "script", name: "Two", source, values: { Density: 5, "Density#2": 9 } };
+    expect(stepJobs([step], null)).toEqual([{ kind: "script", source, args: "5,9", name: "Two", own: true }]);
+  });
+
+  it("leaves a repeated setting nothing was stored for at its own default, not the first one's value", () => {
+    const source = "#@gui : Density = int(30,1,256)\n#@gui : Density = int(40,1,256)\nblur $1";
+    const step: Step = { id: "s", on: true, kind: "script", name: "Two", source, values: { Density: 5 } };
+    expect(stepJobs([step], null)).toEqual([{ kind: "script", source, args: "5,40", name: "Two", own: true }]);
+  });
+
   it("names a filter this G'MIC doesn't have", () => {
     const missing: Step = { id: "m", on: true, kind: "filter", name: "Gone Filter", command: "fx_gone", values: {} };
     expect(() => stepJobs([missing], catalogue)).toThrow(/Gone Filter/);
