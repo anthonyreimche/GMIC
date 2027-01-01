@@ -134,5 +134,6 @@
   "{name}: colour {number}": "{name} : couleur {number}",
   "Drag to move; double-click to remove": "Faites glisser pour déplacer ; double-cliquez pour supprimer",
   "Apply G'MIC filters": "Appliquer les filtres G'MIC",
-  "Each photo's G'MIC panels, as it shows them in Develop.": "Les panneaux G'MIC de chaque photo, tels qu'ils apparaissent dans Développement."
+  "Each photo's G'MIC panels, as it shows them in Develop.": "Les panneaux G'MIC de chaque photo, tels qu'ils apparaissent dans Développement.",
+  "{filters}: the photo comes out at {width} × {height} pixels, too large to bring back from G'MIC. Export it smaller.": "{filters} : la photo ferait {width} × {height} pixels, trop pour être récupérée depuis G'MIC. Exportez-la en plus petit."
 }

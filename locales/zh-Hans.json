@@ -130,5 +130,6 @@
   "{name}: colour {number}": "{name}：颜色 {number}",
   "Drag to move; double-click to remove": "拖动以移动；双击以删除",
   "Apply G'MIC filters": "应用 G'MIC 滤镜",
-  "Each photo's G'MIC panels, as it shows them in Develop.": "每张照片的 G'MIC 面板，与冲印中显示的一致。"
+  "Each photo's G'MIC panels, as it shows them in Develop.": "每张照片的 G'MIC 面板，与冲印中显示的一致。",
+  "{filters}: the photo comes out at {width} × {height} pixels, too large to bring back from G'MIC. Export it smaller.": "{filters}：照片将达到 {width} × {height} 像素，太大，无法从 G'MIC 取回。请以较小的尺寸导出。"
 }

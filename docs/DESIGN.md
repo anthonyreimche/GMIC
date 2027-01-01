@@ -26,7 +26,10 @@ Extensions (core `registerWindow`), not a dock panel.
 
 All of a photo's switched-on items run in one gmic call: each becomes
 `_sl_step_<n>` (a script defining commands gets `_sl_main_<n>`), followed by
-`k[0]`. Pixels cross as `.cimg` float32 on G'MIC's 0–255 scale. The run sets
+`k[0]`. Pixels cross as `.cimg`: float32 on G'MIC's 0–255 scale for the preview, and
+16-bit codes for an export or a thumbnail, whose pixels are codes already. Core
+hands back at most 1 GB from a run, and floats put Polaroid's frame on a 24 MP
+photo over that: as codes, and without alpha once the size changed, it is 0.5 GB. The run sets
 the variables G'MIC-Qt sets (`_preview_width` etc., `_host=safelight`).
 Filters run their main command for preview and export alike.
 

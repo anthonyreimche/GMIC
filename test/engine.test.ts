@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { NeedsUpdateError, NotSetUpError, createEngine, gmicError, pngBitDepth, type Programs } from "../src/gmic/engine";
+import { NeedsUpdateError, NotSetUpError, TooLargeError, createEngine, gmicError, pngBitDepth, type Programs } from "../src/gmic/engine";
 import type { KeptProgram, ProgramRunOptions, ProgramRunResult } from "../src/safelight";
 import { decodeCimg, encodeCimg } from "../src/gmic/cimg";
-import { stackArgs, type Job } from "../src/gmic/script";
+import { stackArgs, stackFile, type Job } from "../src/gmic/script";
 
 const PROGRAM: KeptProgram = { token: "t1", path: "C:\\gmic\\gmic.exe", name: "gmic.exe" };
 const fixture = readFileSync(join(__dirname, "fixtures", "filters.gmic"), "utf8");
@@ -192,5 +192,61 @@ describe("runStack", () => {
     const input = { width: 1, height: 1, channels: 3, data: new Float32Array(3) };
     await expect(createEngine(programs).runStack(input, [{ kind: "line", line: "blur 1" }], { signal })).rejects.toMatchObject({ name: "AbortError" });
     expect(calls[0].options.signal).toBe(signal);
+  });
+});
+
+/** A gmic image file of `channels` planes of 16-bit codes. */
+function codesFile(width: number, height: number, channels: number, codes: number[], type = "uint16"): Uint8Array {
+  const head = enc(`1 ${type} little_endian\n${width} ${height} 1 ${channels}\n`);
+  const out = new Uint8Array(head.length + codes.length * 2);
+  out.set(head);
+  codes.forEach((v, i) => new DataView(out.buffer).setUint16(head.length + i * 2, v, true));
+  return out;
+}
+
+describe("runCodes", () => {
+  const blur: Job[] = [{ kind: "line", line: "blur 1", name: "Blur" }];
+  // Two pixels of RGBA codes.
+  const input = { data: new Uint16Array([65535, 0, 257, 65535, 300, 40000, 1, 65535]), width: 2, height: 1, max: 65535 };
+
+  it("sends the codes as 16-bit planes, without alpha, and hands back RGBA codes", async () => {
+    const { programs, calls } = fakePrograms(() => ({ files: { "out.cimg": codesFile(1, 2, 3, [1, 2, 300, 400, 65535, 65534]) } }));
+    const out = await createEngine(programs).runCodes(input, blur, { vars: { _host: "safelight" } });
+    expect(calls[0].args).toEqual(stackArgs("codes"));
+    expect(calls[0].options.files!["input.cimg"]).toEqual(codesFile(2, 1, 3, [65535, 300, 0, 40000, 257, 1]));
+    expect(dec(calls[0].options.files!["job.gmic"])).toBe(stackFile(blur, { _host: "safelight" }, "codes"));
+    expect(out).toEqual({ width: 1, height: 2, data: new Uint16Array([1, 300, 65535, 65535, 2, 400, 65534, 65535]) });
+  });
+
+  it("widens codes of a smaller range", async () => {
+    const { programs, calls } = fakePrograms(() => ({ files: { "out.cimg": codesFile(1, 1, 1, [500]) } }));
+    const out = await createEngine(programs).runCodes({ data: new Uint8ClampedArray([255, 1, 0, 255]), width: 1, height: 1, max: 255 }, blur);
+    expect(calls[0].options.files!["input.cimg"]).toEqual(codesFile(1, 1, 3, [65535, 257, 0]));
+    expect([...out.data]).toEqual([500, 500, 500, 65535]);
+  });
+
+  it("lays a see-through result of the photo's size over the photo", async () => {
+    const { programs } = fakePrograms(() => ({ files: { "out.cimg": codesFile(2, 1, 4, [1000, 1000, 2000, 2000, 3000, 3000, 0, 65535]) } }));
+    const out = await createEngine(programs).runCodes(input, blur);
+    expect([...out.data]).toEqual([65535, 0, 257, 65535, 1000, 2000, 3000, 65535]);
+  });
+
+  it("says what size a result too large to read back came out at", async () => {
+    const { programs, calls } = fakePrograms(() => ({
+      files: { "too-large.cimg": encodeCimg({ width: 2, height: 1, channels: 1, data: new Float32Array([15499, 14249]) }) },
+    }));
+    const error = await createEngine(programs).runCodes(input, blur).catch((e: unknown) => e);
+    expect(calls[0].options.outputs).toEqual(["out.cimg", "too-large.cimg"]);
+    expect(error).toBeInstanceOf(TooLargeError);
+    expect(error).toMatchObject({ width: 15499, height: 14249 });
+  });
+
+  it("places an error at the script's own line, and says so when G'MIC leaves nothing", async () => {
+    const jobs: Job[] = [{ kind: "script", source: "blur 1\nnonsense", args: "", name: "Glow", own: true }];
+    const line = stackFile(jobs, {}, "codes").split("\n").indexOf("  nonsense") + 1;
+    const { programs } = fakePrograms(() => ({ exitCode: 1, stderr: `[gmic] *** Error in ./_safelight_stack/_sl_step_1/ (file 'job.gmic', line #${line}) *** Unknown command 'nonsense'.\n` }));
+    await expect(createEngine(programs).runCodes(input, jobs)).rejects.toThrow("G'MIC: *** Error in Glow, line 2 *** Unknown command 'nonsense'.");
+    const nothing = fakePrograms(() => ({}));
+    await expect(createEngine(nothing.programs).runCodes(input, blur)).rejects.toThrow(/no image/);
   });
 });

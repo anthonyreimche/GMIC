@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { thumbnailFinisher, type ThumbnailDeps } from "../src/thumbnail";
-import type { Planar } from "../src/gmic/cimg";
+import type { Codes } from "../src/gmic/cimg";
 import type { Catalogue } from "../src/gmic/catalogue";
 import type { Job } from "../src/gmic/script";
 import type { Item } from "../src/stack";
@@ -19,17 +19,17 @@ const picture = (): ThumbnailPicture => ({ data: new Uint8ClampedArray([255, 0, 
 const context = (paramBag: Record<string, unknown>, signal = new AbortController().signal) => ({ photo: { id: "p1" } as CatalogPhoto, edit: edit(paramBag), signal });
 
 function deps(over: Partial<ThumbnailDeps> = {}) {
-  const runs: { input: Planar; jobs: readonly Job[]; vars?: Readonly<Record<string, string | number>>; signal?: AbortSignal }[] = [];
+  const runs: { input: Codes; jobs: readonly Job[]; vars?: Readonly<Record<string, string | number>>; signal?: AbortSignal }[] = [];
   const order: string[] = [];
   const d: ThumbnailDeps = {
     enabled: () => true,
     installed: () => [BLUR, GLOW],
     catalogue: async () => catalogue,
     previewIdle: async () => void order.push("idle"),
-    runStack: async (input, jobs, options) => {
+    runCodes: async (input, jobs, options) => {
       order.push("run");
       runs.push({ input, jobs, vars: options?.vars, signal: options?.signal });
-      return { width: 4, height: 3, channels: 3, data: new Float32Array(36).fill(300) };
+      return { width: 4, height: 3, data: new Uint16Array(48).fill(51 * 257 + 100) };
     },
     ...over,
   };
@@ -64,11 +64,12 @@ describe("finishing a thumbnail", () => {
     const out = (await finisher.finish(picture(), context(ON, signal))) as ThumbnailPicture;
     expect(runs).toHaveLength(1);
     expect(runs[0].jobs).toEqual([{ kind: "line", line: "fx_blur 3", name: "Blur" }]);
-    expect([...runs[0].input.data]).toEqual([255, 0, 0, 255, 51, 0]);
+    expect(runs[0].input).toMatchObject({ width: 2, height: 1, max: 255 });
+    expect(Array.from(runs[0].input.data)).toEqual([255, 0, 51, 255, 0, 255, 0, 255]);
     expect(runs[0].vars).toMatchObject({ _preview_width: 2, _preview_height: 1, _preview_enabled: 1 });
     expect(runs[0].signal).toBe(signal);
     expect([out.width, out.height, out.data.length]).toEqual([4, 3, 48]);
-    expect([...out.data.slice(0, 4)]).toEqual([255, 255, 255, 255]);
+    expect([...out.data.slice(0, 4)]).toEqual([51, 51, 51, 51]);
   });
 
   it("waits for the preview in Develop, which goes first", async () => {
@@ -89,7 +90,7 @@ describe("finishing a thumbnail", () => {
       catalogue: async () => {
         throw new Error("asked");
       },
-      runStack: async () => {
+      runCodes: async () => {
         throw new Error("G'MIC: no");
       },
     });

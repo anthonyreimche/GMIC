@@ -55,16 +55,38 @@ export const STACK_RUN = "_safelight_stack";
 
 const MAIN = /^main(\s*:)/m;
 
-/** The command file that runs a photo's stack on input.cimg, a float image
- *  on G'MIC's 0–255 scale: each job in turn, keeping the first image between
- *  them, and `vars` set first (the ones G'MIC-Qt sets for its filters). */
-export function stackFile(jobs: readonly Job[], vars: Readonly<Record<string, string | number>> = {}): string {
-  return stackLayout(jobs, vars).text;
+/** How a stack's image crosses to gmic and back: floats on G'MIC's 0–255
+ *  scale, or 16-bit codes, half the bytes, for a result kept as codes. */
+export type StackForm = "floats" | "codes";
+
+/** The most bytes core hands back from a run (1 GB), less a file's header. */
+const MOST_BYTES = 1024 ** 3 - 1024;
+
+// The end of a stack run on codes. A see-through result that changed the
+// photo's size goes onto black here: that is a quarter of its bytes, and of
+// Polaroid's frame on a 45-megapixel photo it is what makes the rest fit. One
+// that would still be refused leaves its size instead.
+const CODES_END = [
+  "  if d>1 slices 0 fi",
+  "  if s>4 channels 0,3 fi",
+  "  if (s==2||s==4)&&(w!=$_sl_width||h!=$_sl_height)",
+  "    sh[0] 0,{s-2} sh[0] {0,s-1} div[2] 255 mul[1] [2] rm[1,2] channels 0,{s-2}",
+  "  fi",
+  "  mul 257 round",
+  `  if w*h*s*2>${MOST_BYTES} ({w},{h}) o[-1] too-large.cimg,uint32 else o[0] out.cimg,uint16 fi`,
+  "  rm",
+];
+
+/** The command file that runs a photo's stack on input.cimg: each job in turn
+ *  on G'MIC's 0–255 scale, keeping the first image between them, and `vars` set
+ *  first (the ones G'MIC-Qt sets for its filters). */
+export function stackFile(jobs: readonly Job[], vars: Readonly<Record<string, string | number>> = {}, form: StackForm = "floats"): string {
+  return stackLayout(jobs, vars, form).text;
 }
 
 /** A stack's command file, and the file line (from 1) each job's source
  *  starts on. */
-function stackLayout(jobs: readonly Job[], vars: Readonly<Record<string, string | number>>): { text: string; starts: number[] } {
+function stackLayout(jobs: readonly Job[], vars: Readonly<Record<string, string | number>>, form: StackForm): { text: string; starts: number[] } {
   const calls: string[] = [];
   const definitions: string[] = [];
   /** Lines in each definition before its source: its header, or none. */
@@ -89,7 +111,16 @@ function stackLayout(jobs: readonly Job[], vars: Readonly<Record<string, string 
     }
   });
   const sets = Object.entries(vars).map(([name, value]) => `  ${name}=${value}`);
-  const run = [`${STACK_RUN} :`, ...sets, ...calls.flatMap((c) => [`  ${c}`, "  k[0]"]), "  cut 0,255", ""].join("\n");
+  const codes = form === "codes";
+  const run = [
+    `${STACK_RUN} :`,
+    ...(codes ? ["  div 257", "  _sl_width={w} _sl_height={h}"] : []),
+    ...sets,
+    ...calls.flatMap((c) => [`  ${c}`, "  k[0]"]),
+    "  cut 0,255",
+    ...(codes ? CODES_END : []),
+    "",
+  ].join("\n");
   const text = [run, ...definitions].join("\n");
   const linesIn = (s: string) => s.split("\n").length - 1;
   let at = linesIn(run) + 2;
@@ -105,8 +136,8 @@ const STEP_ERROR = /\*\*\* Error in \.\/_safelight_stack\/_sl_(?:step|main)_(\d+
 
 /** G'MIC's error from a stack's run, placed by the step it came from: that
  *  step's name and, in a script the person wrote, its own line. */
-export function stackError(message: string, jobs: readonly Job[], vars: Readonly<Record<string, string | number>> = {}): string {
-  const { starts } = stackLayout(jobs, vars);
+export function stackError(message: string, jobs: readonly Job[], vars: Readonly<Record<string, string | number>> = {}, form: StackForm = "floats"): string {
+  const { starts } = stackLayout(jobs, vars, form);
   return message.replace(STEP_ERROR, (whole: string, index: string, fileLine?: string) => {
     const i = Number(index) - 1;
     const job = jobs[i];
@@ -117,9 +148,11 @@ export function stackError(message: string, jobs: readonly Job[], vars: Readonly
   });
 }
 
-/** The command line that runs a stack's command file on input.cimg. */
-export function stackArgs(): string[] {
-  return ["-v", "0", "-m", "job.gmic", "input.cimg", STACK_RUN, "-o", "out.cimg,float32"];
+/** The command line that runs a stack's command file on input.cimg. A stack
+ *  run on codes writes its own result. */
+export function stackArgs(form: StackForm = "floats"): string[] {
+  const run = ["-v", "0", "-m", "job.gmic", "input.cimg", STACK_RUN];
+  return form === "codes" ? run : [...run, "-o", "out.cimg,float32"];
 }
 
 /** The variables G'MIC-Qt sets for a filter run on a `width × height` image

@@ -50,7 +50,7 @@ export function activate(host: SafelightAPI): void {
   const look = {
     installed: () => readInstalled(host.settings),
     catalogue: () => deps.engine.catalogue(),
-    runStack: deps.engine.runStack,
+    runCodes: deps.engine.runCodes,
   };
   host.registerProcessingStage(previewStage());
   host.registerExportProcessor(exportProcessor({ ...look, editState: (id) => host.catalog.getEditState(id) }));

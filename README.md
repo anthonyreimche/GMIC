@@ -42,7 +42,7 @@ A setting that is a point on the photo (a centre, a position) shows on the canva
 
 **Thumbnails** in the Library and the Filmstrip show the photo's G'MIC panels too, a frame whole. G'MIC runs on the thumbnail in the background, a moment after you stop editing, and stops when you go on. Photos edited before G'MIC 2.3.0 catch up when you next edit them or open them in Develop. If G'MIC fails on a photo, or takes more than a minute, its thumbnail stays without the filters. A setting in pixels, such as Polaroid's border, shows wider on a thumbnail than in the export, since the thumbnail is so much smaller. To leave the filters off thumbnails, turn off **Preferences ▸ G'MIC ▸ Show filters on thumbnails**.
 
-**Export** applies the photo's switched-on G'MIC panels to the exported image at its own size, in the installed order. **Apply G'MIC filters**, in the Export panel's G'MIC section, leaves them off for an export. If G'MIC fails on a photo, that photo's export fails with G'MIC's message rather than going out without its look.
+**Export** applies the photo's switched-on G'MIC panels to the exported image at its own size, in the installed order. **Apply G'MIC filters**, in the Export panel's G'MIC section, leaves them off for an export. If G'MIC fails on a photo, that photo's export fails with G'MIC's message rather than going out without its look. A filter that makes the picture much larger, such as Polaroid with its frame turned, can make a photo of about 50 megapixels or more too large to bring back from G'MIC: the export then says so, and how large it came out. Export that photo smaller.
 
 Presets don't carry G'MIC panels yet.
 

@@ -13,6 +13,8 @@ import { findFilter } from "../src/gmic/catalogue";
 import { NeedsUpdateError, createEngine, pngBitDepth, type Programs } from "../src/gmic/engine";
 import { defaultsOf } from "../src/gmic/params";
 import { filterJob, scriptJob, stepJobs } from "../src/jobs";
+import { fromRgba } from "../src/gmic/cimg";
+import { composite } from "../src/preview";
 import { gmicVars, type Job } from "../src/gmic/script";
 import type { ProgramRunOptions, ProgramRunResult } from "../src/safelight";
 
@@ -179,6 +181,41 @@ describe.skipIf(!EXE)("a real gmic", { timeout: 300_000 }, () => {
     const out = await engine.runStack({ width: 8, height: 8, channels: 3, data }, [{ kind: "line", line: "resize 12,12" }]);
     expect([out.width, out.height]).toEqual([12, 12]);
   });
+
+  const codesOf = (width: number, height: number) => {
+    const data = new Uint16Array(width * height * 4).map((_, i) => (i % 4 === 3 ? 65535 : (i * 7919) % 65536));
+    return { data, width, height, max: 65535 };
+  };
+
+  it("hands 16-bit codes back exactly when a step changes nothing", async () => {
+    const input = codesOf(256, 256);
+    const out = await engine.runCodes(input, [{ kind: "line", line: "mul 1" }], { vars: gmicVars(256, 256) });
+    expect([out.width, out.height]).toEqual([256, 256]);
+    expect(out.data).toEqual(input.data);
+  });
+
+  it("gives codes the same picture as floats, for a frame larger than the photo and a see-through result of its size", async () => {
+    const catalogue = await engine.catalogue();
+    const polaroid = findFilter(catalogue, "fx_polaroid")!;
+    const input = codesOf(300, 200);
+    const planar = fromRgba(input.data, 300, 200, 255 / 65535);
+    const basis = { rgba: Float32Array.from(input.data, (v) => v / 65535), width: 300, height: 200 };
+    const jobs: Job[][] = [[filterJob(polaroid, defaultsOf(polaroid.params))], [{ kind: "line", line: "to_rgba sh 3 mul. 0.3 rm." }], [{ kind: "line", line: "to_gray" }]];
+    for (const job of jobs) {
+      const vars = { vars: gmicVars(300, 200) };
+      const floats = composite(await engine.runStack(planar, job, vars), basis);
+      const codes = await engine.runCodes(input, job, vars);
+      expect([codes.width, codes.height]).toEqual([floats.width, floats.height]);
+      let furthest = 0;
+      for (let i = 0; i < codes.data.length; i++) furthest = Math.max(furthest, Math.abs(codes.data[i] - floats.rgba[i] * 65535));
+      expect(furthest).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("gives the size of a result too large to read back, without writing it", async () => {
+    const big = engine.runCodes(codesOf(4, 4), [{ kind: "line", line: "r 16000,12000,1,3" }]);
+    await expect(big).rejects.toMatchObject({ name: "TooLargeError", width: 16000, height: 12000 });
+  }, 120_000);
 
   it("places a stack's error at the line of the person's script it came from", async () => {
     const data = new Float32Array(4 * 4 * 3).fill(100);

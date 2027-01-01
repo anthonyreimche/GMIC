@@ -22,6 +22,7 @@ function fakeEngine(overrides: Partial<GmicEngine> = {}): GmicEngine & { jobs: u
       return [new Uint8Array([1])];
     },
     runStack: async (input) => input,
+    runCodes: async ({ width, height }) => ({ width, height, data: new Uint16Array(width * height * 4) }),
     catalogue: async () => catalogue,
     update: async () => catalogue,
     version: async () => "4.0.7",

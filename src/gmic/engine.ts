@@ -3,8 +3,8 @@
 // person chose for this extension (the first one kept).
 
 import { parseFilterFile, type Catalogue } from "./catalogue";
-import { decodeCimg, encodeCimg, type Planar } from "./cimg";
-import { CATALOGUE, catalogueFile, commandFile, runArgs, stackArgs, stackError, stackFile, type Job } from "./script";
+import { decodeCimg, decodeCodes, encodeCimg, encodeCodes, type Codes, type Codes16, type Planar } from "./cimg";
+import { CATALOGUE, catalogueFile, commandFile, runArgs, stackArgs, stackError, stackFile, type Job, type StackForm } from "./script";
 import type { KeptProgram, ProgramRunOptions, ProgramRunResult, ProgramsAPI } from "../safelight";
 
 export type Programs = Pick<ProgramsAPI, "list" | "run">;
@@ -20,6 +20,17 @@ export class NeedsUpdateError extends Error {
   constructor() {
     super("G'MIC has no filter list yet: it comes with G'MIC's update. Run gmic update, or choose Download filters in the G'MIC store.");
     this.name = "NeedsUpdateError";
+  }
+}
+
+/** A result of `width × height`, more than Safelight reads back from a run. */
+export class TooLargeError extends Error {
+  constructor(
+    readonly width: number,
+    readonly height: number,
+  ) {
+    super(`G'MIC's result is ${width} × ${height} pixels, too large to bring back.`);
+    this.name = "TooLargeError";
   }
 }
 
@@ -40,6 +51,9 @@ export interface GmicEngine {
   /** Runs `jobs` in turn on a float image on G'MIC's 0–255 scale and
    *  returns the image the last leaves. */
   runStack(input: Planar, jobs: readonly Job[], options?: StackRunOptions): Promise<Planar>;
+  /** The same on a picture's codes, its result in 16-bit codes: for a picture
+   *  kept as codes, at half the memory. */
+  runCodes(input: Codes, jobs: readonly Job[], options?: StackRunOptions): Promise<Codes16>;
   catalogue(options?: RunOptions): Promise<Catalogue>;
   /** Downloads G'MIC's latest filter definitions, then reads the list again. */
   update(options?: RunOptions): Promise<Catalogue>;
@@ -109,6 +123,19 @@ export function createEngine(programs: Programs, onChange: () => void = () => {}
     return result;
   }
 
+  async function execStack(input: Uint8Array, jobs: readonly Job[], options: StackRunOptions, form: StackForm): Promise<Record<string, Uint8Array>> {
+    const result = await exec(stackArgs(form), {
+      files: { "input.cimg": input, "job.gmic": utf8(stackFile(jobs, options.vars, form)) },
+      outputs: form === "codes" ? ["out.cimg", "too-large.cimg"] : ["out.cimg"],
+      timeoutMs: RUN_TIMEOUT_MS,
+      signal: options.signal,
+      onOutput: options.onOutput,
+    }).catch((e: unknown) => {
+      throw e instanceof Error && e.constructor === Error ? new Error(stackError(e.message, jobs, options.vars, form)) : e;
+    });
+    return result.files;
+  }
+
   async function readCatalogue(options: RunOptions): Promise<Catalogue> {
     const result = await exec(["-v", "0", "-m", "catalogue.gmic", CATALOGUE], {
       files: { "catalogue.gmic": utf8(catalogueFile()) },
@@ -150,19 +177,22 @@ export function createEngine(programs: Programs, onChange: () => void = () => {}
       return out;
     },
     async runStack(input, jobs, options = {}) {
-      const result = await exec(stackArgs(), {
-        files: { "input.cimg": encodeCimg(input), "job.gmic": utf8(stackFile(jobs, options.vars)) },
-        outputs: ["out.cimg"],
-        timeoutMs: RUN_TIMEOUT_MS,
-        signal: options.signal,
-        onOutput: options.onOutput,
-      }).catch((e: unknown) => {
-        throw e instanceof Error && e.constructor === Error ? new Error(stackError(e.message, jobs, options.vars)) : e;
-      });
-      const file = result.files["out.cimg"];
+      const file = (await execStack(encodeCimg(input), jobs, options, "floats"))["out.cimg"];
       const [first] = file ? decodeCimg(file) : [];
       if (!first) throw new Error("G'MIC left no image.");
       return first;
+    },
+    async runCodes(input, jobs, options = {}) {
+      const files = await execStack(encodeCodes(input), jobs, options, "codes");
+      const tooLarge = files["too-large.cimg"];
+      if (tooLarge) {
+        const [width, height] = decodeCimg(tooLarge)[0].data;
+        throw new TooLargeError(width, height);
+      }
+      const file = files["out.cimg"];
+      const picture = file ? decodeCodes(file, input) : null;
+      if (!picture) throw new Error("G'MIC left no image.");
+      return picture;
     },
     catalogue,
     async update(options = {}) {

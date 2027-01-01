@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { exportProcessor, type ExportDeps } from "../src/export";
-import type { Planar } from "../src/gmic/cimg";
+import { TooLargeError } from "../src/gmic/engine";
+import type { Codes } from "../src/gmic/cimg";
 import type { Job } from "../src/gmic/script";
 import type { Catalogue } from "../src/gmic/catalogue";
 import type { CatalogPhoto, EditState, ExportFrame, ExportProcessorContext } from "../src/safelight";
 import type { Item } from "../src/stack";
+import { initRuntime } from "../src/rt";
+import { fakeApi } from "./support/fake-api";
 
 const PHOTO = { id: "p1" } as CatalogPhoto;
 const CONTEXT = { longEdge: null, settings: {} } as unknown as ExportProcessorContext;
@@ -22,7 +25,7 @@ function edit(bags: Record<string, unknown>[], currentIndex = bags.length - 1): 
 }
 
 function deps(over: Partial<ExportDeps> & { items?: Item[] } = {}) {
-  const runs: { input: Planar; jobs: readonly Job[]; vars?: Readonly<Record<string, string | number>> }[] = [];
+  const runs: { input: Codes; jobs: readonly Job[]; vars?: Readonly<Record<string, string | number>> }[] = [];
   let catalogues = 0;
   const d: ExportDeps = {
     installed: () => over.items ?? [{ id: "a", kind: "filter", name: "Blur", command: "fx_blur" }],
@@ -31,9 +34,9 @@ function deps(over: Partial<ExportDeps> & { items?: Item[] } = {}) {
       catalogues++;
       return catalogue;
     },
-    runStack: async (input, jobs, options) => {
+    runCodes: async (input, jobs, options) => {
       runs.push({ input, jobs, vars: options?.vars });
-      return { width: input.width, height: input.height, channels: 3, data: new Float32Array(input.data.length).fill(127.5) };
+      return { width: input.width, height: input.height, data: new Uint16Array(input.data.length).fill(32768) };
     },
     ...over,
   };
@@ -52,10 +55,11 @@ describe("the export processor", () => {
     const out = (await exportProcessor(d).processPixels!(frame(), PHOTO, { enabled: true }, CONTEXT)) as ExportFrame;
     expect(runs).toHaveLength(1);
     expect(runs[0].jobs).toEqual([{ kind: "line", line: "fx_blur 3", name: "Blur" }]);
-    expect([...runs[0].input.data]).toEqual([255, 255, 255, 255, 255, 255]);
+    expect(runs[0].input).toMatchObject({ width: 2, height: 1, max: 65535 });
+    expect(Array.from(runs[0].input.data)).toEqual(Array(8).fill(65535));
     expect(runs[0].vars).toMatchObject({ _preview_width: 2, _preview_height: 1 });
     expect(out.width).toBe(2);
-    expect([...out.data.slice(0, 4)]).toEqual([32768, 32768, 32768, 65535]);
+    expect([...out.data]).toEqual(Array(8).fill(32768));
   });
 
   it("follows the cursor, so an undone step isn't exported", async () => {
@@ -83,15 +87,30 @@ describe("the export processor", () => {
 
   it("returns a result G'MIC resized at its new size", async () => {
     const { d } = deps({
-      runStack: async () => ({ width: 3, height: 3, channels: 1, data: new Float32Array(9).fill(255) }),
+      runCodes: async () => ({ width: 3, height: 3, data: new Uint16Array(36).fill(65535) }),
     });
     const out = (await exportProcessor(d).processPixels!(frame(), PHOTO, { enabled: true }, CONTEXT)) as ExportFrame;
     expect([out.width, out.height, out.data.length]).toEqual([3, 3, 36]);
     expect(out.data[0]).toBe(65535);
   });
 
-  it("fails the photo with G'MIC's message rather than export it without its look", async () => {
-    const { d } = deps({ runStack: async () => Promise.reject(new Error("G'MIC: *** boom")) });
-    await expect(exportProcessor(d).processPixels!(frame(), PHOTO, { enabled: true }, CONTEXT)).rejects.toThrow("G'MIC: *** boom");
+  it("fails the photo with G'MIC's message, which Safelight puts after its name, rather than export it without its look", async () => {
+    const { d } = deps({ runCodes: async () => Promise.reject(new Error("G'MIC: *** boom")) });
+    await expect(exportProcessor(d).processPixels!(frame(), PHOTO, { enabled: true }, CONTEXT)).rejects.toMatchObject({ message: "*** boom" });
+  });
+
+  it("says which filters made the photo too large, and how large", async () => {
+    initRuntime(fakeApi().api);
+    const { d } = deps({
+      items: [
+        { id: "a", kind: "filter", name: "Blur", command: "fx_blur" },
+        { id: "s", kind: "script", name: "Huge", source: "r 400%,400%" },
+      ],
+      editState: async () => edit([{ "gmic.f.a": { on: true, values: {} }, "gmic.f.s": { on: true, values: {} } }]),
+      runCodes: async () => Promise.reject(new TooLargeError(15499, 14249)),
+    });
+    await expect(exportProcessor(d).processPixels!(frame(), PHOTO, { enabled: true }, CONTEXT)).rejects.toThrow(
+      "Blur, Huge: the photo comes out at 15499 × 14249 pixels, too large to bring back from G'MIC. Export it smaller.",
+    );
   });
 });

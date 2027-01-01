@@ -177,4 +177,16 @@ describe("stackFile", () => {
   it("reads input.cimg and writes the result as floats", () => {
     expect(stackArgs()).toEqual(["-v", "0", "-m", "job.gmic", "input.cimg", STACK_RUN, "-o", "out.cimg,float32"]);
   });
+
+  it("run on 16-bit codes, scales them to 0-255 first and writes the result itself, as codes", () => {
+    const lines = stackFile([{ kind: "line", line: "blur 1" }], { _host: "safelight" }, "codes").split("\n");
+    expect(stackArgs("codes")).toEqual(["-v", "0", "-m", "job.gmic", "input.cimg", STACK_RUN]);
+    expect(lines[1]).toBe("  div 257");
+    const step = lines.indexOf("  _sl_step_1");
+    const ends = lines.findIndex((l) => l.includes("out.cimg,uint16"));
+    expect(step).toBeGreaterThan(1);
+    expect(ends).toBeGreaterThan(step);
+    expect(lines.slice(step, ends)).toContain("  cut 0,255");
+    expect(lines.slice(step, ends)).toContain("  mul 257 round");
+  });
 });

@@ -3,7 +3,9 @@
 // draws in an export (it is view-only); this is where the look is made.
 
 import { applySteps, type ApplyDeps } from "./apply";
-import { photoSteps, type Item } from "./stack";
+import { TooLargeError } from "./gmic/engine";
+import { api } from "./rt";
+import { photoSteps, type Item, type Step } from "./stack";
 import type { EditState, ExportFrame, ExportProcessorContribution } from "./safelight";
 
 export interface ExportDeps extends ApplyDeps {
@@ -21,6 +23,22 @@ function savedBag(edit: EditState | null): Record<string, unknown> | null {
   return edit.stack[at].paramBag ?? null;
 }
 
+/** Why `steps` couldn't be applied. The export gives it as the photo's reason,
+ *  after this extension's name. */
+function reasonFor(e: unknown, steps: readonly Step[]): unknown {
+  if (!(e instanceof TooLargeError)) {
+    if (e instanceof Error && e.constructor === Error) e.message = e.message.replace(/^G'MIC: /, "");
+    return e;
+  }
+  return new Error(
+    api.i18n.t("{filters}: the photo comes out at {width} × {height} pixels, too large to bring back from G'MIC. Export it smaller.", {
+      filters: steps.map((s) => s.name).join(", "),
+      width: e.width,
+      height: e.height,
+    }),
+  );
+}
+
 export function exportProcessor(deps: ExportDeps): ExportProcessorContribution {
   return {
     id: "gmic.export",
@@ -31,10 +49,10 @@ export function exportProcessor(deps: ExportDeps): ExportProcessorContribution {
       const steps = photoSteps(deps.installed(), savedBag(await deps.editState(photo.id)));
       if (steps.length === 0) return;
       const { data: codes, width, height } = frame;
-      const shown = await applySteps(deps, steps, { data: codes, width, height, max: MAX });
-      const data = new Uint16Array(shown.rgba.length);
-      for (let i = 0; i < data.length; i++) data[i] = Math.round(Math.min(1, Math.max(0, shown.rgba[i])) * MAX);
-      return { ...frame, data, width: shown.width, height: shown.height };
+      const shown = await applySteps(deps, steps, { data: codes, width, height, max: MAX }).catch((e: unknown) => {
+        throw reasonFor(e, steps);
+      });
+      return { ...frame, ...shown };
     },
   };
 }

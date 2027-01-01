@@ -32,7 +32,7 @@ export function thumbnailFinisher(deps: ThumbnailDeps): ThumbnailFinisherContrib
       await deps.previewIdle(signal);
       signal.throwIfAborted();
       const shown = await applySteps(deps, steps, { data, width, height, max: 255 }, { preview: true, signal });
-      return { data: Uint8ClampedArray.from(shown.rgba, (v) => v * 255), width: shown.width, height: shown.height };
+      return { data: Uint8ClampedArray.from(shown.data, (v) => v / 257), width: shown.width, height: shown.height };
     },
   };
 }
