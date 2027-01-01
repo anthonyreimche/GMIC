@@ -175,6 +175,38 @@ describe("PreviewController", () => {
     expect(r.log).toEqual(["view 2 0,0,1,1 0,0,1,1", "view 1 0,0,1,1 0,0,1,1"]);
   });
 
+  it("while another panel is held off, shows the photo itself where the result has another size; letting go brings the result back", async () => {
+    const r = rig();
+    r.resultSize([6, 4]);
+    const c = new PreviewController(r.io);
+    c.update(request());
+    await settle(200);
+    const exact = r.log.find((l) => l.startsWith("view 1"))!;
+    r.log.length = 0;
+    c.update(request({ held: true }));
+    await settle(500);
+    expect(r.log).toEqual(["view 0 0,0,1,1 0,0,1,1"]);
+    c.update(request());
+    await settle(500);
+    expect(r.log).toEqual(["view 0 0,0,1,1 0,0,1,1", exact]);
+  });
+
+  it("a result of another size that lands while another panel is held off waits for it to be let go", async () => {
+    const r = rig();
+    r.resultSize([6, 4]);
+    r.hold(true);
+    const c = new PreviewController(r.io);
+    c.update(request());
+    await settle(200);
+    c.update(request({ held: true }));
+    r.release();
+    await settle(500);
+    expect(r.log.filter((l) => l.startsWith("view"))).toEqual([]);
+    c.update(request());
+    await settle(500);
+    expect(r.log.filter((l) => l.startsWith("view") || l === "run")).toEqual(["run", expect.stringMatching(/^view 1/)]);
+  });
+
   it("an edit undone before it settles runs nothing and goes back to exact", async () => {
     const r = rig();
     const c = new PreviewController(r.io);

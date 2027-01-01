@@ -74,6 +74,10 @@ export's colour space; G'MIC's filters see those values.
   uploaded, the capture's long edge is capped to fit one texture
   (`textureEdge`), and a result past that is an error, not an upload core
   would refuse.
+- While another panel's eye is held nothing runs: the live photo shows with the
+  result's change over it. A result of another size than what G'MIC was given
+  (a frame, a shadow, an upscale) has no such change to add, so the photo shows
+  without G'MIC until the eye is let go (SafeLight #383).
 - Never black: every picture uploaded has alpha 2 (`READY_ALPHA`); core draws
   a variant it holds no data for as opaque black (alpha 1), and the stage then
   leaves the live colour alone. While a run is in flight the canvas shows

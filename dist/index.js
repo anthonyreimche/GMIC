@@ -1947,6 +1947,9 @@ var $n = (e) => e instanceof Error ? e.message : String(e), er = 4, tr = class {
 			error: null
 		});
 	}
+	viewHeld(e) {
+		e.sameSize ? this.view(2, e) : this.view(0, null);
+	}
 	status(e) {
 		this.failed = e.error !== null, this.io.status(e);
 	}
@@ -1972,7 +1975,7 @@ var $n = (e) => e instanceof Error ? e.message : String(e), er = 4, tr = class {
 		this.request = e, this.kept.length > 0 && this.kept[0].frame !== e.frame && this.forgetAll();
 		let t = this.shown;
 		if (e.held) {
-			this.clearTimer(), t?.sameSize && this.view(2, t);
+			this.clearTimer(), t && this.viewHeld(t);
 			return;
 		}
 		let n = this.kept.find((t) => t.key === K(e));
@@ -2032,8 +2035,8 @@ var $n = (e) => e instanceof Error ? e.message : String(e), er = 4, tr = class {
 				bytes: c
 			};
 			this.keep(p), this.shown = p;
-			let m = this.request, h = m !== null && (m.held || K(m) !== t && m.upstream !== e.upstream) && l;
-			this.view(h || p.overlaid ? 2 : 1, p), this.status({
+			let m = this.request, h = m !== null && K(m) !== t && m.upstream !== e.upstream && l;
+			m?.held ? this.viewHeld(p) : this.view(h || p.overlaid ? 2 : 1, p), this.status({
 				busy: !1,
 				error: null
 			});

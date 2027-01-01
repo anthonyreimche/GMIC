@@ -205,6 +205,15 @@ export class PreviewController {
     if (this.failed) this.status({ busy: false, error: null });
   }
 
+  /** While another panel is held off: the live photo with the result's change
+   *  over it, or by itself where the result has another size, as a frame's has,
+   *  and there is no change to add. The result alone would hide what the held
+   *  panel does. */
+  private viewHeld(result: Result): void {
+    if (result.sameSize) this.view(MODE_APPROX, result);
+    else this.view(MODE_OFF, null);
+  }
+
   private status(status: PreviewStatus): void {
     this.failed = status.error !== null;
     this.io.status(status);
@@ -241,7 +250,7 @@ export class PreviewController {
     const shown = this.shown;
     if (request.held) {
       this.clearTimer();
-      if (shown?.sameSize) this.view(MODE_APPROX, shown);
+      if (shown) this.viewHeld(shown);
       return;
     }
     const made = this.kept.find((r) => r.key === keyOf(request));
@@ -308,8 +317,9 @@ export class PreviewController {
       this.keep(fresh);
       this.shown = fresh;
       const current = this.request;
-      const stale = current !== null && (current.held || (keyOf(current) !== key && current.upstream !== request.upstream)) && sameSize;
-      this.view(stale || fresh.overlaid ? MODE_APPROX : MODE_EXACT, fresh);
+      const stale = current !== null && keyOf(current) !== key && current.upstream !== request.upstream && sameSize;
+      if (current?.held) this.viewHeld(fresh);
+      else this.view(stale || fresh.overlaid ? MODE_APPROX : MODE_EXACT, fresh);
       this.status({ busy: false, error: null });
     } catch (e) {
       if (generation !== this.generation) return;
