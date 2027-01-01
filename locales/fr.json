@@ -41,6 +41,8 @@
   "Update filters": "Mettre à jour les filtres",
   "Download filters": "Télécharger les filtres",
   "Preview": "Aperçu",
+  "Show filters on thumbnails": "Afficher les filtres sur les vignettes",
+  "Runs G'MIC on a photo's thumbnail once you stop editing it. A change here reaches a photo when you next edit it or open it in Develop.": "Applique G'MIC à la vignette d'une photo dès que vous cessez de la modifier. Un changement ici atteint une photo la prochaine fois que vous la modifiez ou l'ouvrez dans Développement.",
   "Preview size": "Taille de l'aperçu",
   "How large a picture G'MIC previews in Develop. Smaller is faster; exports always run at full size.": "La taille de l'image que G'MIC prévisualise dans Développement. Plus petit est plus rapide ; les exportations se font toujours en taille réelle.",
   "As shown on screen": "Comme à l'écran",

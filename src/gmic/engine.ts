@@ -86,7 +86,9 @@ function images(files: Record<string, Uint8Array>): Uint8Array[] {
     .map((name) => files[name]);
 }
 
-export function createEngine(programs: Programs): GmicEngine {
+/** `onChange` is called when what failed before may work now: another program
+ *  was chosen, or the filter list was downloaded. */
+export function createEngine(programs: Programs, onChange: () => void = () => {}): GmicEngine {
   let cached: { token: string; catalogue: Promise<Catalogue> } | null = null;
 
   async function program(): Promise<KeptProgram | null> {
@@ -166,7 +168,9 @@ export function createEngine(programs: Programs): GmicEngine {
     async update(options = {}) {
       await exec(["-v", "0", "update"], { timeoutMs: QUICK_TIMEOUT_MS, signal: options.signal, onOutput: options.onOutput });
       cached = null;
-      return catalogue(options);
+      const updated = await catalogue(options);
+      onChange();
+      return updated;
     },
     async version() {
       const result = await exec(["version"], { timeoutMs: QUICK_TIMEOUT_MS });
@@ -178,6 +182,7 @@ export function createEngine(programs: Programs): GmicEngine {
     },
     reset() {
       cached = null;
+      onChange();
     },
   };
 }

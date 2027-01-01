@@ -10,7 +10,7 @@ import { stackArgs } from "../src/gmic/script";
 import { encodeCimg } from "../src/gmic/cimg";
 import { fakeApi, type ProgramCall, type Rig } from "./support/fake-api";
 import type { ComponentType } from "react";
-import type { ProgramRunResult } from "../src/safelight";
+import type { DevelopParams, ProgramRunResult } from "../src/safelight";
 
 const fixture = readFileSync(join(__dirname, "fixtures", "filters.gmic"), "utf8");
 const enc = (s: string) => new TextEncoder().encode(s);
@@ -46,10 +46,11 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("activate", () => {
-  it("registers the preview stage, the export step, Preferences, the store, its top-bar button, the canvas layer and the command", () => {
+  it("registers the preview stage, the export step, the thumbnail step, Preferences, the store, its top-bar button, the canvas layer and the command", () => {
     start();
     expect(rig.stages.map((s) => [s.id, s.viewOnly, s.phase])).toEqual([["gmic", true, "output-encode"]]);
     expect(rig.processors.map((p) => p.id)).toEqual(["gmic.export"]);
+    expect(rig.finishers.map((f) => f.id)).toEqual(["gmic.thumbnail"]);
     expect(rig.settingsSections.map((s) => s.title)).toEqual(["G'MIC"]);
     expect(rig.panels).toEqual([]);
     expect(rig.windows.map((w) => [w.id, w.title, w.maximizable])).toEqual([[STORE_ID, "G'MIC store", true]]);
@@ -237,6 +238,25 @@ describe("setting up G'MIC in Preferences", () => {
     expect(await screen.findByText(/5 filters/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Preview size"), { target: { value: "1024" } });
     expect(rig.settings.get("previewSize")).toBe("1024");
+  });
+
+  it("leaves the filters off thumbnails when asked to", async () => {
+    mountPrefs();
+    const params = {} as DevelopParams;
+    const paramBag = { "gmic.f.u1": { on: true, values: {} } };
+    rig.settings.set("installed", [UNSHARP]);
+    expect(rig.finishers[0].describe({ params, paramBag })).not.toBeNull();
+    fireEvent.click(await screen.findByLabelText("Show filters on thumbnails"));
+    expect(rig.finishers[0].describe({ params, paramBag })).toBeNull();
+  });
+
+  it("has thumbnails that failed tried again once a program is chosen or the filters are downloaded", async () => {
+    onPlatform("linux");
+    mountPrefs();
+    fireEvent.click(await screen.findByRole("button", { name: "Find G'MIC" }));
+    await waitFor(() => expect(rig.finishers).toHaveLength(2));
+    fireEvent.click(await screen.findByRole("button", { name: /(Download|Update) filters/ }));
+    await waitFor(() => expect(rig.finishers).toHaveLength(3));
   });
 });
 

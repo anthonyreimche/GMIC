@@ -28,6 +28,7 @@ import type {
   SettingsContribution,
   SlotContribution,
   StageTextureData,
+  ThumbnailFinisherContribution,
   TopBarButtonContribution,
   WindowContribution,
 } from "../../src/safelight";
@@ -151,6 +152,8 @@ export interface Rig {
   open: Set<string>;
   stages: ProcessingStageContribution[];
   processors: ExportProcessorContribution[];
+  /** Every registerThumbnailFinisher call, in order. */
+  finishers: ThumbnailFinisherContribution[];
   settingsSections: SettingsContribution[];
   buttons: TopBarButtonContribution[];
   windows: WindowContribution[];
@@ -243,6 +246,7 @@ export function fakeApi({ language = "en", messages = english as Record<string, 
     open: new Set(),
     stages: [],
     processors: [],
+    finishers: [],
     settingsSections: [],
     buttons: [],
     windows: [],
@@ -293,6 +297,7 @@ export function fakeApi({ language = "en", messages = english as Record<string, 
     unregisterPanel: (id: string) => void rig.unregistered.push(id),
     registerProcessingStage: (c: ProcessingStageContribution) => void rig.stages.push(c),
     registerExportProcessor: (c: ExportProcessorContribution) => void rig.processors.push(c),
+    registerThumbnailFinisher: (c: ThumbnailFinisherContribution) => void rig.finishers.push(c),
     registerSettings: (c: SettingsContribution) => void rig.settingsSections.push(c),
     registerTopBarButton: (c: TopBarButtonContribution) => void rig.buttons.push(c),
     registerWindow: (c: WindowContribution) => void rig.windows.push(c),

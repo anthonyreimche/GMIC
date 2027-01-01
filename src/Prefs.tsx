@@ -15,6 +15,11 @@ export const PREVIEW_SIZES: readonly { value: string; label: string }[] = [
   { value: "1024", label: "1024 px at most (fastest)" },
 ];
 
+export const THUMBNAILS_KEY = "thumbnails";
+
+/** Whether thumbnails show the photo's filters. */
+export const showsOnThumbnails = (settings: { get<T>(key: string, fallback: T): T }): boolean => settings.get<unknown>(THUMBNAILS_KEY, true) !== false;
+
 /** The longest edge a preview gives G'MIC, for a view `shown` px across. */
 export function previewEdge(settings: { get<T>(key: string, fallback: T): T }, shown: number): number {
   const choice = settings.get<unknown>(PREVIEW_SIZE_KEY, "screen");
@@ -75,6 +80,22 @@ function SizeField(props: { label: string; hint: string; value: string; options:
   );
 }
 
+function ThumbnailsToggle() {
+  const t = api.i18n.useT();
+  const [on, setOn] = React.useState(() => showsOnThumbnails(api.settings));
+  return (
+    <api.ui.Toggle
+      label={t("Show filters on thumbnails")}
+      title={t("Runs G'MIC on a photo's thumbnail once you stop editing it. A change here reaches a photo when you next edit it or open it in Develop.")}
+      checked={on}
+      onChange={(v) => {
+        setOn(v);
+        api.settings.set(THUMBNAILS_KEY, v);
+      }}
+    />
+  );
+}
+
 export function GmicPreferences(props: { deps: CommandDeps }) {
   const ui = api.ui;
   const t = api.i18n.useT();
@@ -100,6 +121,7 @@ export function GmicPreferences(props: { deps: CommandDeps }) {
           options={PREVIEW_SIZES}
           onChange={(v) => api.settings.set(PREVIEW_SIZE_KEY, v)}
         />
+        <ThumbnailsToggle />
       </ui.Section>
       <ui.Section title={t("gmic command")}>
         <SizeField

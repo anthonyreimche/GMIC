@@ -2,20 +2,13 @@
 // size, so pixel-sized settings act at true scale. The live view's stage never
 // draws in an export (it is view-only); this is where the look is made.
 
-import { fromRgba, type Planar } from "./gmic/cimg";
-import type { Catalogue } from "./gmic/catalogue";
-import type { StackRunOptions } from "./gmic/engine";
-import { gmicVars, type Job } from "./gmic/script";
-import { stepJobs } from "./jobs";
-import { composite } from "./preview";
+import { applySteps, type ApplyDeps } from "./apply";
 import { photoSteps, type Item } from "./stack";
 import type { EditState, ExportFrame, ExportProcessorContribution } from "./safelight";
 
-export interface ExportDeps {
+export interface ExportDeps extends ApplyDeps {
   installed(): Item[];
   editState(photoId: string): Promise<EditState | null>;
-  catalogue(): Promise<Catalogue>;
-  runStack(input: Planar, jobs: readonly Job[], options?: StackRunOptions): Promise<Planar>;
 }
 
 const MAX = 65535;
@@ -37,14 +30,8 @@ export function exportProcessor(deps: ExportDeps): ExportProcessorContribution {
       if (settings.enabled === false) return;
       const steps = photoSteps(deps.installed(), savedBag(await deps.editState(photo.id)));
       if (steps.length === 0) return;
-      const catalogue = steps.some((s) => s.kind === "filter") ? await deps.catalogue() : null;
-      const jobs = stepJobs(steps, catalogue);
-      const { width, height } = frame;
-      const input = fromRgba(frame.data, width, height, 255 / MAX);
-      const result = await deps.runStack(input, jobs, { vars: gmicVars(width, height) });
-      const rgba = new Float32Array(frame.data.length);
-      for (let i = 0; i < rgba.length; i++) rgba[i] = frame.data[i] / MAX;
-      const shown = composite(result, { rgba, width, height });
+      const { data: codes, width, height } = frame;
+      const shown = await applySteps(deps, steps, { data: codes, width, height, max: MAX });
       const data = new Uint16Array(shown.rgba.length);
       for (let i = 0; i < data.length; i++) data[i] = Math.round(Math.min(1, Math.max(0, shown.rgba[i])) * MAX);
       return { ...frame, data, width: shown.width, height: shown.height };

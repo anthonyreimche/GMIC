@@ -1,19 +1,19 @@
 {
   "id": "gmic",
   "name": "G'MIC",
-  "version": "2.2.2",
-  "description": "G'MIC's filters and your own G'MIC scripts as Develop panels: install them from the G'MIC store, preview them live on the photo, and every export applies them. Also runs G'MIC from the Terminal and the safelight command line. Uses the gmic program you install from gmic.eu.",
+  "version": "2.3.0",
+  "description": "G'MIC's filters and your own G'MIC scripts as Develop panels: install them from the G'MIC store, preview them live on the photo, and every export applies them. Thumbnails show them too. Also runs G'MIC from the Terminal and the safelight command line. Uses the gmic program you install from gmic.eu.",
   "author": "Anthony Reimche",
   "main": "dist/index.js",
   "license": "GPL-3.0-or-later",
   "categories": ["Develop", "Effects"],
   "keywords": ["g'mic", "gmic", "filters", "effects", "scripts", "artistic"],
   "repository": "anthonyreimche/GMIC",
-  "minAppVersion": "3.2.11",
+  "minAppVersion": "3.4.0",
   "permissions": {
     "programs": true,
     "network": ["https://gmic.eu"],
-    "reason": "Runs the gmic program you choose on your photos, to preview G'MIC's filters and scripts in Develop and apply them when you export. Reads gmic.eu's download page to link the newest G'MIC for Windows."
+    "reason": "Runs the gmic program you choose on your photos, to preview G'MIC's filters and scripts in Develop, show them on thumbnails and apply them when you export. Reads gmic.eu's download page to link the newest G'MIC for Windows."
   },
   "commands": [
     {

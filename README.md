@@ -1,10 +1,10 @@
 # G'MIC for Safelight
 
-Brings [G'MIC](https://gmic.eu)'s filters, and G'MIC scripts you write, into Develop. Each one you install from the **G'MIC store** becomes a Develop panel of its own, like any other: switch it on, set it, see it on the photo as you go, hold its eye to look without it, or reset it. Every export applies it. The same G'MIC also runs from the **Terminal** extension's console and the `safelight` command line.
+Brings [G'MIC](https://gmic.eu)'s filters, and G'MIC scripts you write, into Develop. Each one you install from the **G'MIC store** becomes a Develop panel of its own, like any other: switch it on, set it, see it on the photo as you go, hold its eye to look without it, or reset it. Every export applies it, and the photo's thumbnail shows it. The same G'MIC also runs from the **Terminal** extension's console and the `safelight` command line.
 
 G'MIC itself is a separate program, the command-line `gmic` from gmic.eu: this extension runs it. The store walks you through getting it.
 
-Needs Safelight 3.2.10.
+Needs Safelight 3.4.0.
 
 ## Set up
 
@@ -39,6 +39,8 @@ G'MIC's interactive filters, which in G'MIC-Qt open G'MIC's own window to draw i
 Double-click a point on the photo to remove it; Esc stops placing. Morph, Color Mask and Extract Foreground need G'MIC's own window and aren't available.
 
 A setting that is a point on the photo (a centre, a position) shows on the canvas as a handle while you work in that filter's panel: drag it.
+
+**Thumbnails** in the Library and the Filmstrip show the photo's G'MIC panels too, a frame whole. G'MIC runs on the thumbnail in the background, a moment after you stop editing, and stops when you go on. Photos edited before G'MIC 2.3.0 catch up when you next edit them or open them in Develop. If G'MIC fails on a photo, or takes more than a minute, its thumbnail stays without the filters. A setting in pixels, such as Polaroid's border, shows wider on a thumbnail than in the export, since the thumbnail is so much smaller. To leave the filters off thumbnails, turn off **Preferences ▸ G'MIC ▸ Show filters on thumbnails**.
 
 **Export** applies the photo's switched-on G'MIC panels to the exported image at its own size, in the installed order. **Apply G'MIC filters**, in the Export panel's G'MIC section, leaves them off for an export. If G'MIC fails on a photo, that photo's export fails with G'MIC's message rather than going out without its look.
 

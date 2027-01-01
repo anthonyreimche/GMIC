@@ -79,6 +79,30 @@ export async function loadCatalogue(deps: CommandDeps, update = false): Promise<
   }
 }
 
+/** How long a thumbnail lets Develop's preview go first. A filter that runs
+ *  for minutes there must not hold up the thumbnails of other photos. */
+export const PREVIEW_FIRST_MS = 10_000;
+
+/** Resolves once no preview runs in Develop, `signal` aborts, or the preview
+ *  has had PREVIEW_FIRST_MS. */
+export function previewIdle(signal: AbortSignal): Promise<void> {
+  const store = shared();
+  if (signal.aborted || !store.getState().status.busy) return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(clock);
+      unsubscribe();
+      signal.removeEventListener("abort", done);
+      resolve();
+    };
+    const clock = setTimeout(done, PREVIEW_FIRST_MS);
+    const unsubscribe = store.subscribe((s) => {
+      if (!s.status.busy) done();
+    });
+    signal.addEventListener("abort", done);
+  });
+}
+
 export function useShared<T>(select: (s: Shared) => T): T {
   return shared()(select);
 }

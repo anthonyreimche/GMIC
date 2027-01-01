@@ -38,6 +38,8 @@
   "Update filters": "更新滤镜",
   "Download filters": "下载滤镜",
   "Preview": "预览",
+  "Show filters on thumbnails": "在缩略图上显示滤镜",
+  "Runs G'MIC on a photo's thumbnail once you stop editing it. A change here reaches a photo when you next edit it or open it in Develop.": "停止编辑照片后，对其缩略图运行 G'MIC。此处的更改会在您下次编辑该照片或在冲印中打开它时生效。",
   "Preview size": "预览大小",
   "How large a picture G'MIC previews in Develop. Smaller is faster; exports always run at full size.": "G'MIC 在冲印中预览的图像大小。越小越快；导出始终以完整大小运行。",
   "As shown on screen": "与屏幕显示相同",

@@ -41,6 +41,8 @@
   "Update filters": "Filter aktualisieren",
   "Download filters": "Filter herunterladen",
   "Preview": "Vorschau",
+  "Show filters on thumbnails": "Filter auf Miniaturen zeigen",
+  "Runs G'MIC on a photo's thumbnail once you stop editing it. A change here reaches a photo when you next edit it or open it in Develop.": "Wendet G'MIC auf die Miniatur eines Fotos an, sobald Sie es nicht mehr bearbeiten. Eine Änderung hier erreicht ein Foto, wenn Sie es das nächste Mal bearbeiten oder in „Entwickeln“ öffnen.",
   "Preview size": "Vorschaugröße",
   "How large a picture G'MIC previews in Develop. Smaller is faster; exports always run at full size.": "Wie groß das Bild ist, das G'MIC in „Entwickeln“ als Vorschau berechnet. Kleiner ist schneller; Exporte laufen immer in voller Größe.",
   "As shown on screen": "Wie auf dem Bildschirm",

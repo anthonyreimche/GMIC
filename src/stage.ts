@@ -1,6 +1,7 @@
 // The stage that shows G'MIC's preview in Develop. It is view-only: exports,
 // thumbnails and captures never draw it, so the preview's capture never sees
-// its own result, and the export applies the stack itself (export.ts).
+// its own result, and an export or a thumbnail has the stack applied to its
+// pixels instead (export.ts, thumbnail.ts).
 //
 // It runs last, on the display-encoded colour an sRGB export holds before
 // encoding. `viewUv` is the point in the frame, 0 to 1 from its top left,
