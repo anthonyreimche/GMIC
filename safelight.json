@@ -1,9 +1,12 @@
 {
   "id": "gmic",
   "name": "G'MIC",
-  "version": "2.3.1",
+  "version": "2.3.2",
   "description": "G'MIC's filters and your own G'MIC scripts as Develop panels: install them from the G'MIC store, preview them live on the photo, and every export applies them. Thumbnails show them too. Also runs G'MIC from the Terminal and the safelight command line. Uses the gmic program you install from gmic.eu.",
   "icon": "https://cdn.jsdelivr.net/gh/anthonyreimche/GMIC@main/media/icon-2.jpg",
+  "screenshots": [
+    "https://cdn.jsdelivr.net/gh/anthonyreimche/GMIC@main/media/panel.webp"
+  ],
   "author": "Anthony Reimche",
   "main": "dist/index.js",
   "license": "GPL-3.0-or-later",

@@ -10,6 +10,8 @@ Needs Safelight 3.4.0.
 
 Click the G'MIC button in the top bar: the store opens in its own window, as Extensions does.
 
+![The G'MIC store before it is set up: download G'MIC, unzip it into a folder you keep, and choose gmic.exe there.](media/panel.webp)
+
 - **Windows**: **Download G'MIC** downloads the newest command-line zip from gmic.eu in your browser. Unzip it into a folder you keep, then **Choose…** `gmic.exe` in it.
 - **macOS**: install it with Homebrew (`brew install gmic`, which the store copies for you), then **Find G'MIC**.
 - **Linux**: install your distribution's `gmic` package, then **Find G'MIC**.
